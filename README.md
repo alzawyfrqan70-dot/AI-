@@ -34,3 +34,9 @@ cd .. && streamlit run app.py # الواجهة
 ## نتيجة صريحة (البيانات الشهرية)
 الموديلات (~50%) لم تتفوق على خط أساس "دائماً سيرتفع" (65%) في فترة الاختبار، لأن الذهب صعد أغلب الوقت.
 هذا طبيعي: الأسواق صعبة التنبؤ. المشروع تعليمي وليس نصيحة استثمارية.
+
+## النشر مجاناً (Streamlit Community Cloud)
+1. ادخل https://share.streamlit.io وسجّل بحساب GitHub.
+2. Create app → Deploy a public app from GitHub.
+3. Repository: `alzawyfrqan70-dot/AI-` — Branch: `claude/adoring-ride-920qs5` — Main file: `app.py`.
+4. Advanced settings → Python 3.13 → Deploy.

@@ -11,8 +11,20 @@ from gold import evaluate_deal
 st.set_page_config(page_title="مقيّم صفقات الذهب", page_icon="🪙")
 st.title("🪙 هل صفقة الذهب رابحة أم خاسرة؟")
 
-bundle = joblib.load(os.path.join(ROOT, "models", "gold_models.joblib"))
-metrics = json.load(open(os.path.join(ROOT, "models", "metrics.json")))
+@st.cache_resource
+def load_models():
+    """يحمّل الموديل المحفوظ. إذا ما انقرأ (مثلاً نسخة مكتبة مختلفة على السيرفر)
+    يدرّبه من جديد على البيانات الشهرية المرفقة — ثواني فقط."""
+    try:
+        b = joblib.load(os.path.join(ROOT, "models", "gold_models.joblib"))
+        m = json.load(open(os.path.join(ROOT, "models", "metrics.json")))
+        return b, m
+    except Exception:
+        from train import train
+        return train(load_monthly(), "monthly")
+
+
+bundle, metrics = load_models()
 freq = bundle.get("freq", "monthly")
 
 
