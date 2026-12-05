@@ -2,6 +2,14 @@
 import json, os, sys
 import joblib, streamlit as st
 
+# إذا شغّلته بزر ▶ في VS Code (python app.py) نعيد تشغيله عبر Streamlit حتى تطلع الواجهة
+if __name__ == "__main__":
+    from streamlit import runtime
+    if not runtime.exists():
+        from streamlit.web import cli as stcli
+        sys.argv = ["streamlit", "run", os.path.abspath(__file__)]
+        sys.exit(stcli.main())
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from data import load_monthly, load_daily_cached, download_daily
