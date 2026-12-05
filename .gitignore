@@ -2,3 +2,4 @@ __pycache__/
 data/gold_daily.csv
 *.pyc
 gold_project.zip
+app_screenshot.png

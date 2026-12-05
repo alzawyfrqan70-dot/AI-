@@ -31,8 +31,10 @@ def train(price, freq):
            "test_from": str(te.index[0].date()), "test_to": str(te.index[-1].date())}
 
     # ---- Classification: هل يرتفع السعر؟ ----
-    base_up = float(tr["up"].mean() >= 0.5)       # خط أساس: توقع دائماً الأكثر شيوعاً
-    res["clf_baseline_acc"] = accuracy_score(te["up"], np.full(len(te), base_up))
+    # خط أساس صارم: أفضل تخمين ثابت ("دائماً يصعد" أو "دائماً ينزل") على فترة الاختبار.
+    # نختار الأقوى عمداً حتى ما يبين الموديل أحسن مما هو.
+    up_rate = float(te["up"].mean())
+    res["clf_baseline_acc"] = max(up_rate, 1 - up_rate)
     clfs = {
         "logreg": make_pipeline(StandardScaler(), LogisticRegression(C=0.3, max_iter=1000)),
         "rf": RandomForestClassifier(n_estimators=300, min_samples_leaf=leaf,
