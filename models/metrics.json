@@ -1,25 +1,31 @@
 {
+  "freq": "monthly",
   "horizon_months": 3,
-  "train_rows": 506,
+  "horizon_rows": 3,
+  "data_from": "1971-01-01",
+  "data_to": "2026-11-01",
+  "train_rows": 503,
   "test_rows": 127,
   "test_from": "2016-02-01",
   "test_to": "2026-08-01",
-  "clf_baseline_acc": 0.6535433070866141,
+  "clf_baseline_acc": 0.3464566929133858,
   "clf_logreg": {
     "acc": 0.5039370078740157,
-    "auc": 0.4827491785323111
-  },
-  "clf_rf": {
-    "acc": 0.5118110236220472,
-    "auc": 0.45262869660460026
+    "auc": 0.4835706462212486
   },
   "clf_best": "logreg",
-  "reg_baseline_mae": 0.058716850922376856,
+  "clf_rf": {
+    "acc": 0.4881889763779528,
+    "auc": 0.4578313253012048
+  },
+  "reg_baseline_mae": 0.05886604000933538,
   "reg_ridge": {
-    "mae": 0.05893783743044694
+    "mae": 0.05908716687467001
   },
+  "reg_best": "ridge",
   "reg_rf": {
-    "mae": 0.060497727465696434
+    "mae": 0.060759755050456755
   },
-  "reg_best": "ridge"
+  "clf_beats_baseline": true,
+  "reg_beats_baseline": false
 }

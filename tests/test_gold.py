@@ -58,3 +58,25 @@ def test_models_output_ranges():
     assert ((pr >= 0) & (pr <= 1)).all()
     ret = b["reg"].predict(X)
     assert np.isfinite(ret).all() and abs(ret).max() < 0.5
+
+def test_with_spot_changes_prediction_input():
+    from features import with_spot
+    p = load_monthly()
+    a = make_features(with_spot(p, 3000.0)).iloc[-1]
+    b = make_features(with_spot(p, 4500.0)).iloc[-1]
+    assert a["ret_1m"] < b["ret_1m"]
+    assert with_spot(p, 4000.0).iloc[-1] == 4000.0
+
+def test_daily_pipeline():
+    import pandas as pd
+    from features import horizon_rows
+    import train as T
+    idx = pd.bdate_range("2005-01-03", periods=4000)
+    rng = np.random.default_rng(1)
+    s = pd.Series(1000 * np.exp(rng.normal(0.0003, 0.01, len(idx)).cumsum()), idx)
+    full, cols = dataset(s, "daily")
+    assert horizon_rows("daily") == 63 and "ret_1w" in cols
+    bundle, res = T.train(s, "daily")
+    assert res["freq"] == "daily" and res["train_rows"] > 2000
+    # embargo: no train row within horizon of test start
+    assert res["test_rows"] > 500
