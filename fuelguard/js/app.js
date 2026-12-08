@@ -2,7 +2,7 @@
 const NAV = [
   { g: 'الرئيسية', items: [{ k: 'dashboard', t: 'لوحة التحكم', i: 'dashboard' }] },
   { g: 'العمليات', items: [{ k: 'trips', t: 'الخطة اليومية', i: 'truck' }, { k: 'routes', t: 'خطوط السير', i: 'route', staff: 1 }, { k: 'gps', t: 'التتبع GPS', i: 'nav' }, { k: 'fillings', t: 'سجلات التعبئة', i: 'fuel' }, { k: 'calculator', t: 'حاسبة الوقود', i: 'calc' }] },
-  { g: 'التحليل والرقابة', items: [{ k: 'security', t: 'كشف التلاعب', i: 'shield', staff: 1, badge: 1 }, { k: 'forecast', t: 'التنبؤ بالميزانية', i: 'trend', staff: 1 }, { k: 'reports', t: 'التقارير', i: 'file' }, { k: 'maintenance', t: 'الصيانة الوقائية', i: 'tool' }] },
+  { g: 'التحليل والرقابة', items: [{ k: 'monitor', t: 'مراقبة المندوبين', i: 'eye', staff: 1 }, { k: 'security', t: 'كشف التلاعب', i: 'shield', staff: 1, badge: 1 }, { k: 'forecast', t: 'التنبؤ بالميزانية', i: 'trend', staff: 1 }, { k: 'reports', t: 'التقارير', i: 'file' }, { k: 'maintenance', t: 'الصيانة الوقائية', i: 'tool' }] },
   { g: 'الإدارة', items: [{ k: 'vehicles', t: 'المركبات', i: 'truck' }, { k: 'users', t: 'المستخدمون', i: 'users', admin: 1 }, { k: 'settings', t: 'الإعدادات', i: 'sliders', staff: 1 }] }
 ];
 
@@ -15,12 +15,14 @@ const App = {
   scope() {
     const db = Store.db; if (!this.user || this.user.role !== 'driver') return db;
     const ids = db.vehicles.filter(v => v.driverId === this.user.id).map(v => v.id), has = x => ids.includes(x.vehicleId);
-    return { ...db, vehicles: db.vehicles.filter(v => ids.includes(v.id)), fillings: db.fillings.filter(has), trips: db.trips.filter(has), maintenance: db.maintenance.filter(has) };
+    return { ...db, vehicles: db.vehicles.filter(v => ids.includes(v.id)), fillings: db.fillings.filter(has), trips: db.trips.filter(has), maintenance: db.maintenance.filter(has), events: (db.events || []).filter(has) };
   },
   alerts() {
     const db = this.scope(), an = E.analyze(db), out = [], staff = this.isStaff();
     an.findings.filter(f => f.severity === 'high' && db.reviews[f.id] == null && Date.now() - new Date(f.date) < 30 * 864e5).slice(0, 4)
       .forEach(f => out.push({ sev: 'high', ic: 'shield', title: `${vById(f.vehicleId)?.plate} — ${TYPE_AR[f.type]}`, text: f.message, link: staff ? '#/security' : '#/fillings' }));
+    (db.events || []).filter(e => e.severity === 'high' && db.reviews[e.id] == null && Date.now() - new Date(e.date) < 3 * 864e5).slice(0, 3)
+      .forEach(e => out.push({ sev: 'high', ic: (E.EVT[e.type] || {}).ic || 'eye', title: `${vById(e.vehicleId)?.plate} — ${(E.EVT[e.type] || {}).t || e.type}`, text: e.text || '', link: staff ? '#/monitor' : '#/gps' }));
     E.maintenance(db).filter(m => m.state === 'overdue').slice(0, 4).forEach(m => out.push({ sev: 'medium', ic: 'tool', title: `${m.vehicle.plate} — صيانة متأخرة`, text: m.task.name, link: '#/maintenance' }));
     E.maintenance(db).filter(m => m.state === 'soon').slice(0, 2).forEach(m => out.push({ sev: 'low', ic: 'clock', title: `${m.vehicle.plate} — صيانة قريبة`, text: m.task.name, link: '#/maintenance' }));
     if (staff) { const fc = E.forecast(db); if (fc.preds[0] && db.settings.monthlyBudget && fc.preds[0].value > db.settings.monthlyBudget) out.push({ sev: 'medium', ic: 'trend', title: 'توقع تجاوز الميزانية', text: `الشهر القادم ${money(fc.preds[0].value)} مقابل ميزانية ${money(db.settings.monthlyBudget)}`, link: '#/forecast' }); }
@@ -37,6 +39,7 @@ const App = {
     $$('.nav a').forEach(a => a.classList.toggle('active', a.dataset.k === key));
     if (this._last !== key) window.scrollTo(0, 0); this._last = key;
     try { p.mount && p.mount(); } catch (e) { console.error(e); UI.toast('خطأ بالصفحة: ' + e.message, 'err'); }
+    try { Sim.sync(); } catch (e) { /* ignore */ }
     this.refreshBadges(); $('.sidebar')?.classList.remove('open');
   },
   refreshBadges() {
@@ -53,7 +56,7 @@ function showAuth() {
   App.user = null; $('#chatWrap')?.remove();
   $('#app').innerHTML = `<div class="auth"><div class="auth-hero"><div class="brand"><div class="logo">${icon('fuel', 26)}</div><div>FuelGuard<small>نظام ذكي لإدارة ومراقبة الوقود</small></div></div>
     <div><div class="hero-title">اعرف أين يذهب <span>كل لتر وقود</span><br>ولا تدفع دينار زيادة</div><p class="hero-sub">حساب دقيق لمخصصات السائقين، رصد تلقائي للتلاعب وسرقة الوقود، تنبؤ بالميزانية، وإدارة كاملة للأسطول والمسارات.</p>
-    <div class="hero-feats">${[['calc', 'حاسبة مخصصات ذكية'], ['shield', 'كشف التلاعب'], ['snow', 'أثر البراد والحمولة'], ['trend', 'تنبؤ بالميزانية'], ['nav', 'تتبع GPS'], ['sparkle', 'مساعد ذكي']].map(f => `<div class="hero-feat">${icon(f[0], 20)} ${f[1]}</div>`).join('')}</div></div>
+    <div class="hero-feats">${[['calc', 'سعر موحد 400 د.ع'], ['shield', 'كشف التلاعب'], ['eye', 'مراقبة المندوب'], ['route', 'مسافات فعلية + ازدحام بغداد'], ['nav', 'تتبع GPS'], ['sparkle', 'مساعد ذكي']].map(f => `<div class="hero-feat">${icon(f[0], 20)} ${f[1]}</div>`).join('')}</div></div>
     <div style="opacity:.6;font-size:13px">مشروع تخرج — نظام إدارة الوقود للأساطيل</div></div>
     <div class="auth-panel"><div class="auth-card"><h2 id="atitle">أهلاً بعودتك 👋</h2><div class="sub" id="asub">سجّل الدخول للمتابعة</div>
     <div class="tabs-sm"><button class="active" data-t="login">تسجيل الدخول</button><button data-t="reg">حساب جديد</button></div>
@@ -110,6 +113,8 @@ function boot() {
   Store.load(); const u = Store.currentUser();
   if (!u) { showAuth(); return; }
   App.user = u; buildShell(); App.render();
+  if (!App._evt) { App._evt = Sim.onEvent(e => { if (!App.user || (App.user.role === 'driver' && !Store.db.vehicles.some(v => v.id === e.vehicleId && v.driverId === App.user.id))) return; UI.toast(`🚨 ${vById(e.vehicleId)?.plate || ''}: ${(E.EVT[e.type] || {}).t || e.type}`, e.severity === 'high' ? 'err' : undefined); App.refreshBadges(); }); }
+  Sim.start();
 }
 window.addEventListener('hashchange', () => { if (App.user) App.render(); });
 document.addEventListener('DOMContentLoaded', () => {

@@ -31,7 +31,7 @@ const UI = {
     let ctl;
     if (f.type === 'select') ctl = `<select name="${f.name}">${f.options.map(o => `<option value="${esc(o.v)}" ${String(o.v) === String(f.value) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select>`;
     else if (f.type === 'textarea') ctl = `<textarea name="${f.name}">${esc(f.value || '')}</textarea>`;
-    else ctl = `<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} ${f.step ? `step="${f.step}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.dir ? `dir="${f.dir}"` : ''} autocomplete="off">`;
+    else ctl = `<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} ${f.step ? `step="${f.step}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.dir ? `dir="${f.dir}"` : ''} ${f.readonly ? 'readonly style="opacity:.7;cursor:not-allowed"' : ''} autocomplete="off">`;
     return `<div class="field" ${span}><label>${f.label}</label>${ctl}${f.hint ? `<small style="color:var(--muted)">${f.hint}</small>` : ''}</div>`;
   },
   /* نموذج عام: يرجع الدالة onSubmit(values) نصاً للخطأ أو undefined للنجاح */
@@ -44,8 +44,10 @@ const UI = {
     const values = () => Object.fromEntries(fields.map(f => { let v = get(f.name); if (f.type === 'number') v = v === '' ? NaN : parseFloat(v); return [f.name, v]; }));
     const api = { get, set, values, hint: h => { $('#fhint', m.el).innerHTML = h || ''; }, setOptions: (n, opts, val) => { el(n).innerHTML = opts.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join(''); if (val != null) el(n).value = val; } };
     $('#fcancel', m.el).onclick = m.close;
-    const submitFn = () => {
-      const err = onSubmit(values(), api);
+    const submitFn = async () => {
+      const btn = $('#fsub', m.el); if (btn.disabled) return; btn.disabled = true; let err;
+      try { err = await onSubmit(values(), api); } catch (e) { err = 'خطأ: ' + e.message; }
+      btn.disabled = false;
       if (err) { $('#ferr', m.el).textContent = err; $('.modal', m.el).animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 220 }); }
       else m.close();
     };

@@ -5,7 +5,6 @@
    ============================================================ */
 const Engine = (() => {
   const MONTHS = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
-  const TRAFFIC = { low: 1.0, medium: 1.08, high: 1.18 };
   const TRAFFIC_AR = { low: 'خفيف', medium: 'متوسط', high: 'مزدحم' };
 
   /* ---------- أدوات ---------- */
@@ -23,18 +22,71 @@ const Engine = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const daysBetween = (a, b) => (new Date(b) - new Date(a)) / 864e5;
 
+  /* ---------- ازدحام بغداد ---------- */
+  // مستوى الازدحام (0 = انسيابي، 1 = خانق) لكل ساعة من اليوم بأيام العمل
+  const HOURLY = [0.10, 0.08, 0.06, 0.06, 0.08, 0.18, 0.35, 0.75, 0.95, 0.80, 0.55, 0.55, 0.70, 0.85, 0.90, 0.80, 0.70, 0.85, 0.95, 0.80, 0.55, 0.35, 0.20, 0.12];
+  // مناطق ازدحام دائمة (أسواق، تقاطعات، سيطرات): المركز، نصف القطر بالكم، زيادة الازدحام
+  const HOTSPOTS = [
+    { n: 'الكرادة داخل', lat: 33.3035, lng: 44.4300, r: 2.2, add: 0.15 }, { n: 'المنصور وساحة الأندلس', lat: 33.3140, lng: 44.3550, r: 2.0, add: 0.12 },
+    { n: 'الباب المعظم / الباب الشرقي', lat: 33.3450, lng: 44.3850, r: 2.0, add: 0.20 }, { n: 'الكاظمية', lat: 33.3800, lng: 44.3400, r: 1.8, add: 0.15 },
+    { n: 'مدينة الصدر', lat: 33.3850, lng: 44.4650, r: 2.5, add: 0.15 }, { n: 'الأعظمية', lat: 33.3700, lng: 44.3750, r: 1.6, add: 0.10 },
+    { n: 'الشورجة وسوق الجملة', lat: 33.3380, lng: 44.3980, r: 1.2, add: 0.25 }
+  ];
+  function trafficAt(date, st) {
+    date = new Date(date); const h = date.getHours() + date.getMinutes() / 60, i = Math.floor(h), f = h - i;
+    let v = HOURLY[i % 24] + (HOURLY[(i + 1) % 24] - HOURLY[i % 24]) * f; const d = date.getDay();
+    if (d === 5) v *= 0.5; else if (d === 6) v *= 0.9; else if (d === 4 && h >= 16) v *= 1.08;
+    return clamp(v * ((st && st.trafficScale) || 1), 0, 1);
+  }
+  function avgTraffic(depart, hours, st) {
+    let s = 0, n = 0; for (let t = 0; t <= hours + 1e-6; t += 0.25) { s += trafficAt(new Date(new Date(depart).getTime() + t * 36e5), st); n++; }
+    return s / Math.max(n, 1);
+  }
+  // نسبة المسار الذي يمر بمناطق الازدحام (نأخذ عينة كل ~300م على كل مقطع)
+  function congestion(depot, stops, st) {
+    const pts = [depot, ...stops, depot]; let tot = 0, hit = 0, addSum = 0; const names = new Set();
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], d = haversine(a, b), n = Math.max(1, Math.ceil(d / 0.3)); tot += d;
+      for (let k = 0; k < n; k++) {
+        const t = (k + .5) / n, p = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+        const hs = HOTSPOTS.find(h => haversine(p, h) < h.r); if (hs) { hit += d / n; addSum += hs.add * d / n; names.add(hs.n); }
+      }
+    }
+    const share = tot ? hit / tot : 0;
+    return { share, km: share * tot * ((st && st.roadFactor) || 1.3), names: [...names] };
+  }
+  // ازدحام الرحلة: يعتمد على وقت الانطلاق وعلى مرور المسار بمناطق الازدحام
+  function tripTraffic(depart, km, stops, congShare, st) {
+    const vFree = st.freeSpeed || 38; let hrs = km / (vFree * 0.6) + stops * 0.15, lvl = 0;
+    for (let k = 0; k < 3; k++) { lvl = avgTraffic(depart, hrs, st); hrs = km / (vFree * (1 - 0.68 * lvl)) + stops * 0.15; }
+    const level = clamp(lvl + congShare * 0.25 * (0.5 + lvl), 0, 1);
+    return { level, hours: km / (vFree * (1 - 0.68 * level)) + stops * 0.15 };
+  }
+  const LEGACY_TRAFFIC = { low: 0.15, medium: 0.4, high: 0.8 };
+  const trafficLevelOf = t => typeof t === 'number' ? t : (LEGACY_TRAFFIC[t] ?? 0.4);
+  const trafficLabel = l => l < 0.25 ? 'انسيابي' : l < 0.5 ? 'متوسط' : l < 0.75 ? 'مزدحم' : 'خانق';
+  const trafficColor = l => l < 0.25 ? 'b-ok' : l < 0.5 ? 'b-info' : l < 0.75 ? 'b-warn' : 'b-danger';
+
   /* ---------- نموذج استهلاك الوقود ---------- */
   function expectedFuel(v, p, st) {
-    const km = Number(p.km) || 0, stops = Number(p.stops) || 0;
-    const hours = p.hours != null && p.hours !== '' ? Number(p.hours) : km / 30 + stops * 0.15;
+    const km = Number(p.km) || 0, stops = Number(p.stops) || 0, lvl = trafficLevelOf(p.trafficLevel ?? p.traffic);
+    const vFree = st.freeSpeed || 38, vAvg = vFree * (1 - 0.68 * lvl);               // السرعة الفعلية بالازدحام
+    const hours = p.hours != null && p.hours !== '' ? Number(p.hours) : km / vAvg + stops * 0.15;
     const base = km * v.baseL100 / 100;
     const loadRatio = Math.min((Number(p.loadKg) || 0) / (v.maxLoadKg || 1), 1.3);
     const load = base * st.loadPenalty * loadRatio;
-    const traffic = (base + load) * ((TRAFFIC[p.traffic || 'medium'] || 1) - 1);
+    const idleHours = km * (1 / vAvg - 1 / vFree) * 0.5;                              // نصف الوقت الضائع وقوف بمحرك شغّال
+    const traffic = (base + load) * (st.trafficFuel ?? 0.38) * lvl + idleHours * (st.idleLph ?? 1.6);
     const fridge = (p.fridgeOn && v.hasFridge) ? hours * st.fridgeLph : 0;
     const stopsL = stops * st.stopLiters;
     const total = base + load + traffic + fridge + stopsL;
-    return { base, load, traffic, fridge, stops: stopsL, total, hours, l100: km ? total / km * 100 : 0 };
+    return { base, load, traffic, fridge, stops: stopsL, total, hours, speed: vAvg, level: lvl, l100: km ? total / km * 100 : 0 };
+  }
+  /* تخطيط رحلة: المسافة + وقت الانطلاق + ازدحام بغداد → وقود ومخصص */
+  function planTrip(v, p, st) {
+    const tt = tripTraffic(p.depart, p.km, p.stops || 0, p.congShare || 0, st);
+    const ex = expectedFuel(v, { km: p.km, stops: p.stops || 0, loadKg: p.loadKg || 0, fridgeOn: !!p.fridgeOn, trafficLevel: tt.level }, st);
+    return { level: tt.level, hours: ex.hours, ex, allowance: allowance(ex.total, priceOf(v, st), st) };
   }
   const priceOf = (v, st) => st.prices[v.fuelType] || 0;
   function allowance(liters, price, st) {
@@ -93,7 +145,11 @@ const Engine = (() => {
         if (f.liters > v.tankCap * 1.03) add('overfill', 'high', `تعبئة ${num(f.liters, 1)} لتر أكبر من سعة الخزان (${v.tankCap} لتر) — مستحيل فيزيائياً`, 40, { lossL: f.liters - v.tankCap });
         if (i > 0 && f.odometer <= fills[i - 1].odometer) add('odo', 'high', `قراءة العداد (${num(f.odometer)}) لا تزيد عن التعبئة السابقة (${num(fills[i - 1].odometer)})`, 35);
         const official = priceOf(v, st);
-        if (official && f.pricePerL > official * 1.12) add('price', 'medium', `سعر اللتر ${num(f.pricePerL)} أعلى من السعر الرسمي ${num(official)} بنسبة ${num((f.pricePerL / official - 1) * 100)}%`, 8, { lossMoney: (f.pricePerL - official) * f.liters });
+        if (f.receiptAmount != null && f.receiptAmount !== '' && official) {
+          const exp = f.liters * official, diff = f.receiptAmount - exp;
+          if (Math.abs(diff) > Math.max(exp * 0.03, 1000)) add('receipt', 'medium', `مبلغ الإيصال ${money(f.receiptAmount)} لا يطابق ${num(f.liters, 1)} لتر × ${num(official)} = ${money(exp)} (فرق ${money(Math.abs(diff))})`, 20, { lossMoney: Math.max(0, diff) });
+        }
+        if (f.stationDistM != null && f.stationDistM > (st.stationM || 300)) add('location', 'high', `سُجّلت التعبئة وموقع المركبة (GPS) يبعد ${num(f.stationDistM / 1000, 1)} كم عن أقرب محطة معتمدة — لم تكن بالمحطة`, 32, { lossL: f.liters });
         const h = new Date(f.date).getHours();
         if (h >= 23 || h < 5) add('night', 'low', `تعبئة في وقت غير اعتيادي (${pad(h)}:${pad(new Date(f.date).getMinutes())})`, 8);
         if (i > 0) {
@@ -121,14 +177,34 @@ const Engine = (() => {
     findings.sort((a, b) => new Date(b.date) - new Date(a.date));
     return { findings, intervals };
   }
+  /* أحداث المراقبة (GPS وحساس الوقود): النقاط حسب النوع */
+  const EVT = {
+    unauthorized_stop: { t: 'توقف غير مصرّح', score: 9, ic: 'pin' }, deviation: { t: 'خروج عن المسار', score: 7, ic: 'route' }, speeding: { t: 'تجاوز السرعة', score: 5, ic: 'gauge' },
+    offhours: { t: 'حركة خارج الدوام', score: 14, ic: 'clock' }, fuel_drop: { t: 'انخفاض مفاجئ بالوقود (سحب)', score: 38, ic: 'fuel' }, delivery_unverified: { t: 'تسليم غير موثق بالموقع', score: 7, ic: 'check' }
+  };
   function riskScores(db, an, days = 90) {
     const since = Date.now() - days * 864e5, out = {};
     db.vehicles.forEach(v => {
       const fs = an.findings.filter(f => f.vehicleId === v.id && new Date(f.date) >= since && db.reviews[f.id] !== 'dismissed');
-      const raw = sum(fs, f => f.score);
-      out[v.id] = { score: clamp(Math.round(raw / 3.5), 0, 100), count: fs.length, lossL: sum(fs, f => f.lossL || 0), lossMoney: sum(fs, f => f.lossMoney || 0) };
+      const ev = (db.events || []).filter(e => e.vehicleId === v.id && new Date(e.date) >= since && db.reviews[e.id] !== 'dismissed');
+      const raw = sum(fs, f => f.score) + sum(ev, e => (EVT[e.type] || { score: 5 }).score);
+      out[v.id] = { score: clamp(Math.round(raw / 9), 0, 100), count: fs.length + ev.length, lossL: sum(fs, f => f.lossL || 0) + sum(ev, e => e.liters || 0), lossMoney: sum(fs, f => f.lossMoney || 0) };
     });
     return out;
+  }
+  /* التزام المندوبين بالمراقبة */
+  function monitorStats(db, days = 30) {
+    const since = Date.now() - days * 864e5;
+    return db.users.filter(u => u.role === 'driver').map(u => {
+      const ev = (db.events || []).filter(e => e.driverId === u.id && new Date(e.date) >= since && db.reviews[e.id] !== 'dismissed');
+      const by = t => ev.filter(e => e.type === t);
+      const stops = db.trips.filter(t => t.driverId === u.id && new Date(t.date) >= since).flatMap(t => t.stops.filter(s => s.done));
+      const verified = stops.filter(s => s.verified !== false).length;
+      const pen = sum(ev, e => (EVT[e.type] || { score: 5 }).score * (e.severity === 'high' ? 1.4 : 1));
+      return { user: u, events: ev, high: ev.filter(e => e.severity === 'high').length, speeding: by('speeding').length, stopMin: sum(by('unauthorized_stop'), e => e.minutes || 0), deviationKm: sum(by('deviation'), e => e.km || 0),
+        fuelDropL: sum(by('fuel_drop'), e => e.liters || 0), offhours: by('offhours').length, unverified: by('delivery_unverified').length, stopsTotal: stops.length, verifiedPct: stops.length ? verified / stops.length * 100 : 100,
+        score: clamp(Math.round(100 - pen * 0.25), 0, 100) };
+    }).sort((a, b) => b.score - a.score);
   }
   const riskLevel = s => s >= 60 ? ['high', 'خطر مرتفع', 'b-danger'] : s >= 30 ? ['medium', 'يحتاج مراقبة', 'b-warn'] : ['low', 'طبيعي', 'b-ok'];
 
@@ -274,6 +350,12 @@ const Engine = (() => {
       return `<b>${esc(veh.plate)}</b> — ${esc(veh.brand)} ${esc(veh.model)} (${veh.fuelType})<ul><li>العداد: <b>${num(veh.odometer)}</b> كم</li><li>آخر 30 يوم: <b>${num(r?.liters || 0)}</b> لتر بكلفة <b>${money(r?.cost || 0)}</b> وقطعت <b>${num(r?.km || 0)}</b> كم</li><li>مؤشر المخاطر: <b>${rk.score}/100</b> (${lv[1]})</li><li>${veh.hasFridge ? 'مزوّدة ببراد ❄️' : 'بدون براد'}</li></ul>`;
     }
     if (has(q, 'مرحبا', 'هلا', 'السلام', 'اهلا', 'شلونك', 'هاي')) return 'هلا بيك! 👋 أني مساعد FuelGuard. اسألني عن تقرير اليوم أو الشهر، أكثر مركبة تصرف، التلاعب بالوقود، ميزانية الشهر الجاي، الصيانة، أو أفضل سائق.';
+    if (has(q, 'سعر', 'بنزين', 'كم لتر بالف', '400')) return `⛽ سعر اللتر المعتمد <b>${num(db.settings.prices.بنزين || 400)} د.ع</b> لكل أنواع الوقود، وتحدده الإدارة فقط؛ السائق لا يستطيع تغييره، وأي إيصال لا يطابق (اللترات × السعر) يُسجَّل كمخالفة.`;
+    if (has(q, 'مراقب', 'مندوب', 'توقف', 'سرعه', 'انحراف', 'gps', 'موقع')) {
+      const st = monitorStats(db, 7), evs = (db.events || []).filter(e => Date.now() - new Date(e.date) < 7 * 864e5 && db.reviews[e.id] !== 'dismissed');
+      if (!st.length) return 'ما كو بيانات مراقبة بعد.';
+      return `📡 خلال آخر 7 أيام سُجلت <b>${evs.length}</b> مخالفة سلوكية (توقف غير مصرّح، انحراف، سرعة، سحب وقود، خارج الدوام).` + table(['المندوب', 'الالتزام', 'مخالفات'], st.slice().sort((a, b) => a.score - b.score).map(x => [esc(x.user.name), x.score + '/100', x.events.length])) + '<small>التفاصيل والخريطة في صفحة «مراقبة المندوبين».</small>';
+    }
     if (has(q, 'تلاعب', 'سرق', 'مشبوه', 'شبهه', 'هدر', 'تسريب', 'احتيال')) {
       const list = an.findings.filter(f => db.reviews[f.id] !== 'dismissed' && f.severity !== 'low').slice(0, 5);
       const loss = sum(Object.values(risks), r => r.lossL);
@@ -325,6 +407,6 @@ const Engine = (() => {
     return 'ما فهمت سؤالك 100% 🤔 جرّب مثلاً: «تقرير اليوم»، «تقرير الشهر»، «أكثر مركبة تصرف»، «في تلاعب؟»، «ميزانية الشهر القادم»، «الصيانة»، «أفضل سائق»، أو اكتب رقم لوحة مركبة.';
   }
 
-  return { MONTHS, TRAFFIC, TRAFFIC_AR, SEV, MAINT_TASKS, num, money, pad, dayKey, monthKey, monthLabel, fmtDate, fmtDT, sum, avg, clamp, esc, daysBetween,
+  return { planTrip, EVT, monitorStats, MONTHS, HOTSPOTS, trafficAt, avgTraffic, congestion, tripTraffic, trafficLevelOf, trafficLabel, trafficColor, TRAFFIC_AR, SEV, MAINT_TASKS, num, money, pad, dayKey, monthKey, monthLabel, fmtDate, fmtDT, sum, avg, clamp, esc, daysBetween,
     expectedFuel, priceOf, allowance, haversine, tourKm, optimizeRoute, analyze, riskScores, riskLevel, monthlySeries, linreg, forecast, maintenance, smartHints, driverStats, report, assistant };
 })();

@@ -4,7 +4,7 @@
    بخادم وقاعدة بيانات وتشفير كلمات المرور (bcrypt) من جهة الخادم.
    ============================================================ */
 const Store = (() => {
-  const KEY = 'fuelguard_db_v1', SESSION = 'fuelguard_session_v1';
+  const KEY = 'fuelguard_db_v2', SESSION = 'fuelguard_session_v2';
   const E = Engine;
   let db = null;
 
@@ -19,6 +19,9 @@ const Store = (() => {
   const uid = p => p + Math.random().toString(36).slice(2, 8);
 
   const DEPOT = { name: 'مستودع الشركة — الزعفرانية', lat: 33.2528, lng: 44.5042 };
+  /* محطات وقود معتمدة (إحداثيات تقريبية — عدّلها من الإعدادات حسب محطاتكم الفعلية) */
+  const STATIONS = [['محطة الزعفرانية', 33.2570, 44.5000], ['محطة الكرادة', 33.3010, 44.4350], ['محطة المنصور', 33.3180, 44.3500], ['محطة الكاظمية', 33.3770, 44.3410], ['محطة الشعب', 33.3880, 44.4300],
+    ['محطة الدورة', 33.2450, 44.4020], ['محطة البياع', 33.2760, 44.3100], ['محطة الحرية', 33.3720, 44.3280], ['محطة الغدير', 33.3340, 44.4770], ['محطة الأعظمية', 33.3690, 44.3720]];
   const ROUTES = [
     { name: 'خط الكرخ', stops: [['سوبرماركت النور — المنصور', 33.3150, 44.3480], ['مطعم دجلة — اليرموك', 33.3050, 44.3330], ['مخبز السلام — الحرية', 33.3750, 44.3250], ['بقالة الرافدين — الكاظمية', 33.3800, 44.3400], ['كافتيريا الجسر — العامرية', 33.3000, 44.2900], ['مجمع الخير — البياع', 33.2750, 44.3000], ['ملحمة بغداد — الشعلة', 33.3880, 44.3050]] },
     { name: 'خط الرصافة', stops: [['هايبر المدينة — الكرادة', 33.3000, 44.4300], ['مطعم الفرات — زيونة', 33.3300, 44.4550], ['فندق الرشيد — الغدير', 33.3350, 44.4800], ['سوق الصدر المركزي', 33.3850, 44.4650], ['مخبز الأعظمية', 33.3680, 44.3750], ['بقالة الشعب', 33.3900, 44.4350], ['ملحمة الكرادة داخل', 33.3020, 44.4180], ['مجمع الأمين', 33.3100, 44.4900]] },
@@ -31,8 +34,12 @@ const Store = (() => {
     const rr = (a, b) => a + rnd() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1)), pick = a => a[Math.floor(rnd() * a.length)], gauss = () => (rnd() + rnd() + rnd() - 1.5) / 0.5;
     const settings = {
       company: 'شركة الأمل للمواد الغذائية', depot: DEPOT, monthlyBudget: 0,
-      prices: { 'بنزين عادي': 450, 'بنزين محسن': 650, 'بنزين سوبر': 850, 'ديزل': 450, 'غاز': 300 },
-      loadPenalty: 0.30, fridgeLph: 0.9, stopLiters: 0.12, safetyMargin: 0.05, roundTo: 250, roadFactor: 1.3
+      /* سعر اللتر تحدده الإدارة فقط (400 د.ع) ولا يُدخله السائق */
+      prices: { 'بنزين عادي': 400, 'بنزين محسن': 400, 'بنزين سوبر': 400, 'ديزل': 400, 'غاز': 400 },
+      loadPenalty: 0.30, fridgeLph: 0.9, stopLiters: 0.12, safetyMargin: 0.05, roundTo: 250, roadFactor: 1.3,
+      freeSpeed: 38, trafficFuel: 0.38, idleLph: 1.6, trafficScale: 1, gpsSource: 'sim',
+      stations: STATIONS.map((x, i) => ({ id: 'st' + (i + 1), name: x[0], lat: x[1], lng: x[2] })),
+      monitor: { speedLimit: 80, stopMinutes: 10, deviationKm: 1.2, workStart: 6, workEnd: 19, geofenceM: 200, stationM: 300 }
     };
     const mkUser = (name, email, role) => ({ id: uid('u'), name, email, role, active: true, passHash: hashPw('123456', email), createdAt: new Date().toISOString() });
     const users = [mkUser('أحمد الربيعي', 'admin@demo.com', 'admin'), mkUser('سارة الجبوري', 'manager@demo.com', 'manager')];
@@ -53,13 +60,15 @@ const Store = (() => {
       driverId: drivers[i].id, startOdometer: ri(48000, 150000), odometer: 0, fuelLevel: 0, status: 'active', createdAt: new Date(now - (DAYS + 15) * 864e5).toISOString(), gps: ''
     }));
     const eff = [1.0, 1.02, 0.99, 1.03, 1.0, 0.98], devMax = [0.06, 0.05, 0.22, 0.07, 0.15, 0.05];
-    const stations = ['محطة الأمل', 'محطة الرافدين', 'محطة النصر', 'محطة الزعفرانية', 'محطة دجلة'];
-    const fillings = [], trips = [];
+    const fillings = [], trips = [], events = [];
     const at = (daysAgo, h, m) => { const d = new Date(now); d.setDate(d.getDate() - daysAgo); d.setHours(h, m, 0, 0); return d; };
     const today = { active: { v1: 3, v2: 2, v5: 4 }, planned: ['v4'], done: ['v3', 'v6'] };
+    const allStops = ROUTES.flatMap(r => r.stops);
+    const spot = () => { const p = pick(allStops); return [p[1] + rr(-.004, .004), p[2] + rr(-.004, .004)]; };
+    const evt = (v, type, severity, when, extra) => { const [lat, lng] = extra.pos || spot(); delete extra.pos; events.push({ id: uid('e'), vehicleId: v.id, driverId: v.driverId, type, severity, date: when.toISOString(), lat: +lat.toFixed(5), lng: +lng.toFixed(5), ...extra }); };
 
     vehicles.forEach((v, vi) => {
-      let odo = v.startOdometer, level = v.tankCap * rr(0.5, 0.9), lastFillIdx = -1, prevFillOdo = odo;
+      let odo = v.startOdometer, level = v.tankCap * rr(0.5, 0.9);
       const price = settings.prices[v.fuelType];
       for (let d = DAYS; d >= 0; d--) {
         const date = at(d, 12, 0), key = E.dayKey(date);
@@ -68,44 +77,60 @@ const Store = (() => {
         const doTrip = !fri && (d === 0 ? true : rnd() < 0.68 + 0.18 * prog);
         if (doTrip) {
           const stopsN = ri(6, 14), km = Math.round(ri(40, 125) * (1 + 0.08 * prog) * (v.maxLoadKg > 3000 ? 1.15 : 1));
-          const loadKg = Math.round(v.maxLoadKg * rr(0.35, 0.95)), fridgeOn = v.hasFridge && rnd() < 0.6, traffic = pick(['low', 'medium', 'medium', 'high']);
-          const hours = +(km / 28 + stopsN * 0.2).toFixed(1);
-          const exp = E.expectedFuel(v, { km, loadKg, fridgeOn, hours, stops: stopsN, traffic }, settings).total;
+          const loadKg = Math.round(v.maxLoadKg * rr(0.35, 0.95)), fridgeOn = v.hasFridge && rnd() < 0.6;
+          // وقت الانطلاق وازدحام بغداد (ساعات الذروة + مرور الخط بمناطق مزدحمة)
+          const dep = at(d, pick([6, 6, 7, 7, 7, 8, 8, 9, 13]), ri(0, 55)), tt = E.tripTraffic(dep, km, stopsN, rr(0.05, 0.4), settings), hours = +tt.hours.toFixed(1);
+          const exp = E.expectedFuel(v, { km, loadKg, fridgeOn, hours, stops: stopsN, trafficLevel: tt.level }, settings).total;
           const actualL = +(exp * eff[vi] * (1 + gauss() * 0.035)).toFixed(1);
           const plannedKm = Math.round(km / (1 + rr(0, devMax[vi])));
-          const allow = E.allowance(E.expectedFuel(v, { km: plannedKm, loadKg, fridgeOn, hours, stops: stopsN, traffic }, settings).total, price, settings);
-          trips.push({ id: uid('t'), date: key, vehicleId: v.id, driverId: v.driverId, routeName: pick(ROUTES).name, stopCount: stopsN, stops: [], plannedKm, actualKm: km, loadKg, fridgeOn, traffic, hours,
+          const allow = E.allowance(E.expectedFuel(v, { km: plannedKm, loadKg, fridgeOn, stops: stopsN, trafficLevel: tt.level }, settings).total, price, settings);
+          trips.push({ id: uid('t'), date: key, vehicleId: v.id, driverId: v.driverId, routeName: pick(ROUTES).name, stopCount: stopsN, stops: [], plannedKm, actualKm: km, kmSource: 'gps', loadKg, fridgeOn, traffic: +tt.level.toFixed(2), departHour: dep.getHours() + dep.getMinutes() / 60, hours,
             expectedL: +exp.toFixed(1), actualL, price, allowance: allow, status: 'done' });
           odo += km; level -= actualL;
         }
-        if (vi === 1 && rnd() < 0.2) { const pk = ri(25, 70); odo += pk; level -= pk * v.baseL100 / 100 * 1.1; }
+        let privateKm = 0;
+        if (vi === 1 && rnd() < 0.2) { privateKm = ri(25, 70); odo += privateKm; level -= privateKm * v.baseL100 / 100 * 1.1; }
         if (level < v.tankCap * 0.3) {
-          let pump = v.tankCap - level, liters = pump, pr = price, when = d === 0 ? new Date(now - 36e5) : at(d, ri(16, 19), ri(0, 59));
-          if (vi === 2 && d < 110 && rnd() < 0.85) liters = pump * rr(1.2, 1.32);
-          if (vi === 4 && rnd() < 0.4) pr = Math.round(price * rr(1.2, 1.3) / 5) * 5;
+          const pump = v.tankCap - level; let liters = pump, when = d === 0 ? new Date(now - 36e5) : at(d, ri(16, 19), ri(0, 59)), far = false;
+          if (vi === 2 && d < 110 && rnd() < 0.85) { liters = pump * rr(1.2, 1.32); far = rnd() < 0.4; }
           if (vi === 5 && d >= 24 && d <= 28 && !fillings.some(f => f.flag === 'ov')) { liters = v.tankCap * 1.22; when = at(d, 23, 40); }
-          fillings.push({ id: uid('f'), vehicleId: v.id, driverId: v.driverId, date: when.toISOString(), liters: +liters.toFixed(1), pricePerL: pr, odometer: odo, full: true, station: pick(stations), note: '', flag: (vi === 5 && liters > v.tankCap) ? 'ov' : undefined });
+          const stn = pick(settings.stations), dist = far ? rr(1500, 6000) : rr(15, 140), ang = rnd() * 6.283;
+          const lat = stn.lat + Math.cos(ang) * dist / 111000, lng = stn.lng + Math.sin(ang) * dist / 93000;
+          let receipt = Math.round(liters * price / 250) * 250; if (vi === 4 && rnd() < 0.45) receipt = Math.round(liters * price * rr(1.08, 1.25) / 250) * 250;
+          fillings.push({ id: uid('f'), vehicleId: v.id, driverId: v.driverId, date: when.toISOString(), liters: +liters.toFixed(1), pricePerL: price, receiptAmount: receipt, odometer: odo, full: true, station: stn.name, lat: +lat.toFixed(5), lng: +lng.toFixed(5), stationDistM: Math.round(dist), note: '', flag: (vi === 5 && liters > v.tankCap) ? 'ov' : undefined });
           level = v.tankCap;
           if (vi === 3 && d >= 10 && d <= 14 && !fillings.some(f => f.flag === 'dbl')) {
-            fillings.push({ id: uid('f'), vehicleId: v.id, driverId: v.driverId, date: new Date(when.getTime() + 2.5 * 36e5).toISOString(), liters: 38, pricePerL: price, odometer: odo + 3, full: false, station: pick(stations), note: '', flag: 'dbl' });
+            fillings.push({ id: uid('f'), vehicleId: v.id, driverId: v.driverId, date: new Date(when.getTime() + 2.5 * 36e5).toISOString(), liters: 38, pricePerL: price, receiptAmount: 38 * price, odometer: odo + 3, full: false, station: stn.name, lat: stn.lat, lng: stn.lng, stationDistM: 60, note: '', flag: 'dbl' });
           }
+        }
+        /* أحداث المراقبة (آخر 30 يوماً) — تتوافق مع قصة كل مركبة */
+        if (d <= 30 && d > 0) {
+          if (vi === 2 && doTrip && rnd() < 0.3) evt(v, 'fuel_drop', 'high', at(d, ri(21, 23), ri(0, 59)), { liters: ri(10, 24), text: 'انخفاض مفاجئ بمستوى الوقود والمركبة متوقفة' });
+          if (vi === 2 && doTrip && rnd() < 0.28) { const mm = ri(14, 42); evt(v, 'unauthorized_stop', mm > 25 ? 'high' : 'medium', at(d, ri(9, 16), ri(0, 59)), { minutes: mm, text: `توقف ${mm} دقيقة خارج أي زبون أو محطة معتمدة` }); }
+          if (vi === 1 && privateKm) evt(v, 'offhours', 'high', fri ? at(d, ri(11, 17), ri(0, 59)) : at(d, ri(20, 23), ri(0, 59)), { km: privateKm, text: `حركة ${privateKm} كم خارج الدوام الرسمي ${fri ? '(يوم جمعة)' : ''}` });
+          if (vi === 4 && doTrip && rnd() < 0.3) { const k = +rr(1.5, 4.2).toFixed(1); evt(v, 'deviation', 'medium', at(d, ri(8, 15), ri(0, 59)), { km: k, text: `خروج ${k} كم عن المسار المعتمد` }); }
+          if (vi === 5 && doTrip && rnd() < 0.45) { const sp = ri(84, 112); evt(v, 'speeding', sp > 100 ? 'high' : 'medium', at(d, ri(8, 17), ri(0, 59)), { speed: sp, text: `سرعة ${sp} كم/س (الحد 80)` }); }
+          if (vi === 0 && doTrip && rnd() < 0.08) { const sp = ri(82, 90); evt(v, 'speeding', 'low', at(d, ri(8, 17), ri(0, 59)), { speed: sp, text: `سرعة ${sp} كم/س (الحد 80)` }); }
+          if (vi === 3 && doTrip && rnd() < 0.07) { const mm = ri(11, 18); evt(v, 'unauthorized_stop', 'medium', at(d, ri(10, 15), ri(0, 59)), { minutes: mm, text: `توقف ${mm} دقيقة خارج أي زبون أو محطة معتمدة` }); }
+          if ((vi === 2 || vi === 4) && doTrip && rnd() < 0.2) evt(v, 'delivery_unverified', 'low', at(d, ri(9, 16), ri(0, 59)), { text: 'تسجيل تسليم والمركبة تبعد أكثر من 200م عن الزبون' });
         }
       }
       v.odometer = odo; v.fuelLevel = Math.max(level, v.tankCap * 0.15);
     });
     fillings.forEach(f => delete f.flag);
+    events.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     /* رحلات اليوم الجارية والمخططة */
-    const routeObjs = ROUTES.map((r, i) => ({ id: 'r' + (i + 1), name: r.name, depot: DEPOT, stops: r.stops.map((s, j) => ({ id: `r${i + 1}s${j}`, name: s[0], lat: s[1], lng: s[2] })), vehicleId: '' }));
+    const routeObjs = ROUTES.map((r, i) => ({ id: 'r' + (i + 1), name: r.name, depot: DEPOT, stops: r.stops.map((x, j) => ({ id: `r${i + 1}s${j}`, name: x[0], lat: x[1], lng: x[2] })), vehicleId: '' }));
     const mkToday = (v, route, doneN, status) => {
       const ordered = E.optimizeRoute(DEPOT, route.stops, settings).order;
-      const stops = ordered.map((s, j) => ({ ...s, done: j < doneN, doneAt: j < doneN ? new Date(now - (doneN - j) * 40 * 6e4).toISOString() : null }));
-      const loadKg = Math.round(v.maxLoadKg * rr(0.6, 0.9)), fridgeOn = v.hasFridge, traffic = 'medium';
-      const plannedKm = Math.round(E.tourKm(DEPOT, stops, settings));
-      const ex = E.expectedFuel(v, { km: plannedKm, loadKg, fridgeOn, stops: stops.length, traffic }, settings);
+      const stops = ordered.map((x, j) => ({ ...x, done: j < doneN, doneAt: j < doneN ? new Date(now - (doneN - j) * 40 * 6e4).toISOString() : null, verified: j < doneN ? true : undefined, distM: j < doneN ? ri(20, 120) : undefined }));
+      const loadKg = Math.round(v.maxLoadKg * rr(0.6, 0.9)), fridgeOn = v.hasFridge;
+      const estKm = Math.round(E.tourKm(DEPOT, stops, settings)), cong = E.congestion(DEPOT, stops, settings), dep = new Date(now); dep.setHours(7, 30, 0, 0);
+      const pl = E.planTrip(v, { km: estKm, stops: stops.length, loadKg, fridgeOn, depart: dep, congShare: cong.share }, settings);
       const doneKm = stops.slice(0, doneN).length ? Math.round(E.tourKm(DEPOT, stops.slice(0, doneN), settings, false) * 1.04) : 0;
-      return { id: uid('t'), date: todayKey, vehicleId: v.id, driverId: v.driverId, routeName: route.name, routeId: route.id, stopCount: stops.length, stops, plannedKm, actualKm: doneKm, loadKg, fridgeOn, traffic, hours: +ex.hours.toFixed(1),
-        expectedL: +ex.total.toFixed(1), actualL: +(doneKm * v.baseL100 / 100 * 1.1).toFixed(1), price: settings.prices[v.fuelType], allowance: E.allowance(ex.total, settings.prices[v.fuelType], settings), status };
+      return { id: uid('t'), date: todayKey, vehicleId: v.id, driverId: v.driverId, routeName: route.name, routeId: route.id, stopCount: stops.length, stops, plannedKm: estKm, kmSource: 'estimate', actualKm: doneKm, loadKg, fridgeOn, traffic: +pl.level.toFixed(2), departHour: 7.5, congKm: Math.round(cong.km), congNames: cong.names, hours: +pl.hours.toFixed(1),
+        expectedL: +pl.ex.total.toFixed(1), actualL: +(doneKm * v.baseL100 / 100 * 1.1).toFixed(1), price: settings.prices[v.fuelType], allowance: pl.allowance, status };
     };
     Object.entries(today.active).forEach(([vid, n], i) => { const v = vehicles.find(x => x.id === vid); trips.push(mkToday(v, routeObjs[i % 4], n, 'active')); routeObjs[i % 4].vehicleId = vid; });
     today.planned.forEach(vid => { const v = vehicles.find(x => x.id === vid); trips.push(mkToday(v, routeObjs[3], 0, 'planned')); routeObjs[3].vehicleId = vid; });
@@ -119,7 +144,7 @@ const Store = (() => {
       maintenance.push({ id: uid('m'), vehicleId: v.id, taskKey: t.key, date: E.dayKey(date), km, cost: t.cost, note: '' });
     }));
 
-    const out = { version: 1, settings, users, vehicles, fillings, trips, routes: routeObjs, maintenance, reviews: {}, notifications: [] };
+    const out = { version: 2, settings, users, vehicles, fillings, trips, routes: routeObjs, maintenance, events, reviews: {}, notifications: [] };
     const ms = E.monthlySeries(out).filter(m => m.key < E.monthKey(now));
     settings.monthlyBudget = Math.round(E.avg(ms.slice(-3), m => m.cost) * 1.12 / 50000) * 50000;
     return out;
@@ -155,5 +180,5 @@ const Store = (() => {
   }
   const currentUser = () => { const s = session.get(); return s ? db.users.find(u => u.id === s.userId && u.active) : null; };
 
-  return { load, save, reset, uid, hashPw, login, register, session, currentUser, get db() { return db; }, DEPOT, ROUTES };
+  return { load, save, reset, uid, hashPw, login, register, session, currentUser, get db() { return db; }, DEPOT, ROUTES, KEY };
 })();

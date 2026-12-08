@@ -15,7 +15,7 @@ Pages.dashboard = () => {
   const cur = E.report(db, m0, today);
   const prev = E.report(db, dayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)), dayKey(new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), 28))));
   const an = E.analyze(db), risks = E.riskScores(db, an), fc = E.forecast(db), alerts = App.alerts();
-  const openHigh = an.findings.filter(f => f.severity === 'high' && db.reviews[f.id] == null && (Date.now() - new Date(f.date)) < 60 * 864e5).length;
+  const openHigh = an.findings.filter(f => f.severity === 'high' && db.reviews[f.id] == null && (Date.now() - new Date(f.date)) < 60 * 864e5).length + (db.events || []).filter(e => e.severity === 'high' && db.reviews[e.id] == null && (Date.now() - new Date(e.date)) < 30 * 864e5).length;
   const todays = db.trips.filter(t => t.date === today);
   const due = E.maintenance(db).filter(m => m.state !== 'ok').length;
   const tr = UI.trend(cur.cost, prev.cost);
@@ -134,77 +134,120 @@ Pages.fillings = () => {
   };
   return { title: 'سجلات التعبئة', html, mount };
 };
+/* بناء رحلة من خط سير (مسافة فعلية + ازدحام بغداد + مخصص) */
+function makeTrip({ v, route, stops, date, km, approx, depart, loadKg, fridgeOn, manualLevel }) {
+  const st = Store.db.settings, list = (stops || route.stops).map(s => ({ ...s, done: false, doneAt: null })), cong = E.congestion(st.depot, list, st);
+  let level, hours, ex;
+  if (manualLevel != null) { ex = E.expectedFuel(v, { km, stops: list.length, loadKg, fridgeOn, trafficLevel: manualLevel }, st); level = manualLevel; hours = ex.hours; }
+  else { const pl = E.planTrip(v, { km, stops: list.length, loadKg, fridgeOn, depart, congShare: cong.share }, st); level = pl.level; hours = pl.hours; ex = pl.ex; }
+  const price = E.priceOf(v, st), d = new Date(depart);
+  return { id: Store.uid('t'), date: date || dayKey(d), vehicleId: v.id, driverId: v.driverId, routeName: route.name, routeId: route.id, stopCount: list.length, stops: list, plannedKm: Math.round(km), kmSource: approx ? 'estimate' : 'road', actualKm: 0, loadKg, fridgeOn: !!(fridgeOn && v.hasFridge),
+    traffic: +level.toFixed(2), departHour: d.getHours() + d.getMinutes() / 60, congKm: Math.round(cong.km), congNames: cong.names, hours: +hours.toFixed(1), expectedL: +ex.total.toFixed(1), actualL: 0, price, allowance: E.allowance(ex.total, price, st), status: 'planned' };
+}
+const orderedStops = (route, st) => E.optimizeRoute(st.depot, route.stops, st).order;
+const roadPoints = (route, st) => [st.depot, ...orderedStops(route, st), st.depot];
+
+/* ================= تسجيل تعبئة (السعر والعداد والموقع من النظام لا من السائق) ================= */
 function addFilling(vehicleId) {
-  const db = Store.db, vs = App.scope().vehicles, st = db.settings;
+  const db = Store.db, vs = App.scope().vehicles, st = db.settings, staff = App.isStaff();
   if (!vs.length) return UI.toast('لا توجد مركبات متاحة', 'err');
   const v0 = vs.find(v => v.id === vehicleId) || vs[0], now = new Date(), loc = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  let token = 0, lastLoc = null;
   UI.form({ title: 'تسجيل تعبئة وقود', size: 'lg', submit: 'حفظ التعبئة',
-    fields: [{ name: 'vehicleId', label: 'المركبة', type: 'select', value: v0.id, options: vs.map(v => ({ v: v.id, t: `${v.plate} — ${v.brand} ${v.model}` })) }, { name: 'date', label: 'التاريخ والوقت', type: 'datetime-local', value: loc },
-      { name: 'liters', label: 'الكمية (لتر)', type: 'number', min: 1, step: 0.1 }, { name: 'pricePerL', label: 'سعر اللتر (د.ع)', type: 'number', min: 1, value: E.priceOf(v0, st) },
-      { name: 'odometer', label: 'قراءة العداد (كم)', type: 'number', min: 0, value: v0.odometer }, { name: 'station', label: 'المحطة', value: '' },
+    fields: [{ name: 'vehicleId', label: 'المركبة', type: 'select', value: v0.id, options: vs.map(v => ({ v: v.id, t: `${v.plate} — ${v.brand} ${v.model}` })) },
+      { name: 'date', label: staff ? 'التاريخ والوقت' : 'التاريخ والوقت (تلقائي من النظام)', type: 'datetime-local', value: loc, readonly: !staff },
+      { name: 'liters', label: 'الكمية (لتر)', type: 'number', min: 1, step: 0.1 },
+      { name: 'receiptAmount', label: 'مبلغ الإيصال (د.ع) — اختياري للمطابقة', type: 'number', min: 0, step: 250 },
+      { name: 'station', label: 'المحطة', type: 'select', value: st.stations[0]?.id, options: st.stations.map(s => ({ v: s.id, t: s.name })).concat([{ v: '', t: 'محطة أخرى (غير معتمدة)' }]) },
+      { name: 'odometer', label: staff ? 'قراءة العداد (كم)' : 'قراءة العداد (تلقائية من تتبع GPS)', type: 'number', min: 0, value: v0.odometer, readonly: !staff },
       { name: 'full', label: '⛽ تعبئة كاملة للخزان (مهم لدقة كشف التلاعب)', type: 'checkbox', value: true, span: 2 }, { name: 'note', label: 'ملاحظات', type: 'textarea', span: 2 }],
     onInput: (n, api) => {
       const v = vById(api.get('vehicleId')); if (!v) return;
-      if (n === 'vehicleId') { api.set('pricePerL', E.priceOf(v, st)); api.set('odometer', v.odometer); }
-      const l = parseFloat(api.get('liters')) || 0, p = parseFloat(api.get('pricePerL')) || 0, o = parseFloat(api.get('odometer')) || 0, w = [];
+      if (n === 'vehicleId') api.set('odometer', v.odometer);
+      const price = E.priceOf(v, st), l = parseFloat(api.get('liters')) || 0, w = [];
       if (l > v.tankCap * 1.03) w.push(`⚠️ الكمية أكبر من سعة الخزان (${v.tankCap} لتر)`);
-      if (p > E.priceOf(v, st) * 1.12) w.push(`⚠️ السعر أعلى من الرسمي (${num(E.priceOf(v, st))})`);
-      if (o && o <= v.odometer && n === 'odometer') w.push(`⚠️ العداد (${num(o)}) لا يزيد عن آخر قراءة (${num(v.odometer)})`);
-      api.hint(`<div style="font-size:13px;color:var(--muted)">آخر عداد: <b>${num(v.odometer)}</b> كم · السائق: <b>${esc(uName(v.driverId))}</b> · الإجمالي: <b style="color:var(--text)">${money(l * p)}</b></div>${w.map(x => `<div class="badge b-warn" style="margin-top:6px;display:flex">${x}</div>`).join('')}`);
+      if (l > v.tankCap - v.fuelLevel + 8 && l <= v.tankCap * 1.03) w.push(`⚠️ الكمية أكبر مما يتسع (المتبقي بالخزان ≈ ${num(v.fuelLevel)} لتر)`);
+      const draw = loc => api.hint(`<div class="alert"><div class="ai g-teal">${icon('lock', 18)}</div><div><b>سعر اللتر المعتمد: ${num(price)} د.ع · الإجمالي: ${money(l * price)}</b><span>السعر يحدده المدير فقط. السائق: ${esc(uName(v.driverId))}</span></div></div>${loc || ''}${w.map(x => `<div class="badge b-warn" style="margin-top:6px;display:flex">${x}</div>`).join('')}`);
+      draw('<div style="color:var(--muted);font-size:13px">📍 جاري تحديد موقع المركبة…</div>');
+      const my = ++token;
+      Geo.where(v.id, st).then(p => { if (my !== token) return; const s = st.stations.find(x => x.id === api.get('station')), d = s ? E.haversine(p, s) * 1000 : (Geo.nearestStation(p.lat, p.lng, st) || {}).distM, ok = d <= st.monitor.stationM; lastLoc = { ...p, distM: Math.round(d || 0) };
+        draw(`<div class="badge ${ok ? 'b-ok' : 'b-danger'}" style="display:flex;margin-top:6px">📍 ${ok ? 'موقع المركبة داخل نطاق المحطة' : 'موقع المركبة بعيد عن المحطة'} (${num(d)} م) — ${p.source === 'device' ? 'GPS الجهاز' : 'GPS المركبة'}</div>`); });
     },
-    onSubmit: f => {
-      if (!(f.liters > 0)) return 'أدخل كمية الوقود'; if (!(f.pricePerL > 0)) return 'أدخل سعر اللتر'; if (!(f.odometer > 0)) return 'أدخل قراءة العداد'; if (!f.date) return 'حدد التاريخ';
-      const v = vById(f.vehicleId); db.fillings.push({ id: Store.uid('f'), vehicleId: v.id, driverId: App.user.role === 'driver' ? App.user.id : v.driverId, date: new Date(f.date).toISOString(), liters: f.liters, pricePerL: f.pricePerL, odometer: f.odometer, full: f.full, station: f.station.trim(), note: f.note.trim() });
-      if (f.odometer > v.odometer) v.odometer = f.odometer; v.fuelLevel = f.full ? v.tankCap : Math.min(v.tankCap, v.fuelLevel + f.liters);
-      Store.save(); UI.toast('تم تسجيل التعبئة ✓'); const hit = E.analyze(db).findings.filter(x => x.fillId === db.fillings[db.fillings.length - 1].id);
+    onSubmit: async f => {
+      if (!(f.liters > 0)) return 'أدخل كمية الوقود'; if (!f.date) return 'حدد التاريخ';
+      const v = vById(f.vehicleId), pos = await Geo.where(v.id, st), s = st.stations.find(x => x.id === f.station), d = s ? E.haversine(pos, s) * 1000 : (Geo.nearestStation(pos.lat, pos.lng, st) || {}).distM;
+      const odo = staff ? f.odometer : v.odometer; if (!(odo > 0)) return 'قراءة العداد غير صحيحة';
+      const rec = Number.isFinite(f.receiptAmount) && f.receiptAmount > 0 ? f.receiptAmount : null;
+      const fill = { id: Store.uid('f'), vehicleId: v.id, driverId: App.user.role === 'driver' ? App.user.id : v.driverId, date: staff ? new Date(f.date).toISOString() : new Date().toISOString(), liters: f.liters, pricePerL: E.priceOf(v, st), receiptAmount: rec, odometer: odo, full: f.full,
+        station: s ? s.name : 'محطة غير معتمدة', lat: +pos.lat.toFixed(5), lng: +pos.lng.toFixed(5), stationDistM: Math.round(d || 0), note: f.note.trim() };
+      db.fillings.push(fill); if (odo > v.odometer) v.odometer = odo; v.fuelLevel = f.full ? v.tankCap : Math.min(v.tankCap, v.fuelLevel + f.liters);
+      Store.save(); UI.toast('تم تسجيل التعبئة ✓'); const hit = E.analyze(db).findings.filter(x => x.fillId === fill.id);
       if (hit.length) setTimeout(() => UI.toast(`⚠️ رصد النظام ${hit.length} ملاحظة على هذه التعبئة`, 'warn'), 600); App.render(); } });
 }
 
 /* ================= حاسبة الوقود والمخصصات ================= */
 Pages.calculator = () => {
-  const db = App.scope(), st = db.settings, vs = db.vehicles;
+  const db = App.scope(), st = db.settings, vs = db.vehicles, staff = App.isStaff();
   if (!vs.length) return { title: 'حاسبة الوقود', html: UI.empty('لا توجد مركبات') };
-  const v0 = vs[0];
+  if (!db.routes.length) return { title: 'حاسبة الوقود', html: UI.card('لا توجد خطوط سير', UI.empty('أنشئ خط سير أولاً من صفحة «خطوط السير» ليُحسب الوقود على مسافة الطرق الفعلية')) };
+  const now = new Date(), loc = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   const html = `<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)">
     <div class="card"><div class="card-h"><span style="color:var(--primary)">${icon('calc', 20)}</span><h3>بيانات الرحلة</h3></div>
       <div class="field"><label>المركبة</label><select id="cv">${vs.map(v => `<option value="${v.id}">${esc(v.plate)} — ${esc(v.brand)} ${esc(v.model)}${v.hasFridge ? ' ❄️' : ''}</option>`).join('')}</select></div>
-      <div class="field"><label>خط السير (اختياري — يعبّي المسافة والتوقفات تلقائياً)</label><select id="cr"><option value="">— إدخال يدوي —</option>${db.routes.map(r => `<option value="${r.id}">${esc(r.name)} (${r.stops.length} نقاط)</option>`).join('')}</select></div>
-      <div class="grid2"><div class="field"><label>المسافة الكلية (كم)</label><input id="ckm" type="number" min="1" value="80"></div><div class="field"><label>عدد نقاط التوقف</label><input id="cst" type="number" min="0" value="10"></div></div>
+      <div class="field"><label>خط السير (المسافة تُحسب من الطرق الفعلية، لا تُدخل يدوياً)</label><select id="cr">${db.routes.map(r => `<option value="${r.id}">${esc(r.name)} (${r.stops.length} نقاط)</option>`).join('')}</select></div>
+      <div class="grid2"><div class="field"><label>المسافة على الطرق (كم)</label><input id="ckm" type="number" readonly style="opacity:.75;cursor:not-allowed"><small id="kmsrc" style="color:var(--muted)">…</small></div><div class="field"><label>عدد نقاط التوقف</label><input id="cst" type="number" readonly style="opacity:.75;cursor:not-allowed"></div></div>
+      ${staff ? `<label class="check" style="margin-bottom:14px"><input type="checkbox" id="kmov"> تعديل المسافة يدوياً (صلاحية المدير فقط)</label>` : ''}
+      <div class="field"><label>وقت الانطلاق (يحدد ازدحام بغداد تلقائياً)</label><input id="cdt" type="datetime-local" value="${loc}"></div>
       <div class="field"><label>وزن الحمولة: <b id="cldv"></b></label><input id="cld" type="range" min="0" step="50"></div>
-      <div class="grid2"><div class="field"><label>حالة الازدحام</label><select id="ctr"><option value="low">خفيف</option><option value="medium" selected>متوسط</option><option value="high">مزدحم</option></select></div><div class="field"><label>سعر اللتر (د.ع)</label><input id="cpr" type="number" min="1"></div></div>
-      <div class="field"><label>ساعات التشغيل (اتركها فارغة للحساب التلقائي)</label><input id="chr" type="number" min="0" step="0.5" placeholder="تلقائي"></div>
+      <div class="grid2"><div class="field"><label>الازدحام</label><select id="ctr"><option value="auto">تلقائي (وقت الانطلاق + مناطق بغداد)</option><option value="0.15">انسيابي</option><option value="0.4">متوسط</option><option value="0.65">مزدحم</option><option value="0.9">خانق</option></select></div><div class="field"><label>سعر اللتر (يحدده المدير)</label><input id="cpr" readonly style="opacity:.75;cursor:not-allowed"></div></div>
       <div class="fridge-toggle" id="frow"><div style="display:flex;gap:12px;align-items:center"><span style="color:#2563eb">${icon('snow', 26)}</span><div><b>تشغيل البراد (وحدة التبريد)</b><div style="font-size:12.5px;color:var(--muted)">للحوم والألبان والمواد المبردة. إطفاؤه يوفر وقود</div></div></div><label class="switch"><input type="checkbox" id="cfr"><span></span></label></div>
     </div>
-    <div class="stack" id="cres"></div></div>`;
+    <div class="stack" id="cres"><div class="card">${UI.empty('جاري حساب المسافة على الطرق…')}</div></div></div>`;
   const mount = () => {
-    const g = id => $(id), V = () => vById(g('#cv').value);
-    const sync = () => { const v = V(); g('#cld').max = v.maxLoadKg; g('#cld').value = Math.round(v.maxLoadKg * 0.6 / 50) * 50; g('#cpr').value = E.priceOf(v, st); g('#cfr').disabled = !v.hasFridge; if (!v.hasFridge) g('#cfr').checked = false; g('#frow').style.opacity = v.hasFridge ? 1 : .5; calc(); };
-    const calc = () => {
-      const v = V(), p = { km: +g('#ckm').value || 0, stops: +g('#cst').value || 0, loadKg: +g('#cld').value || 0, traffic: g('#ctr').value, fridgeOn: g('#cfr').checked, hours: g('#chr').value };
-      g('#cldv').textContent = `${num(p.loadKg)} كغم (${num(p.loadKg / v.maxLoadKg * 100)}% من الحمولة القصوى)`;
-      const price = +g('#cpr').value || 0, r = E.expectedFuel(v, p, st), cost = r.total * price, alw = E.allowance(r.total, price, st);
-      const off = E.expectedFuel(v, { ...p, fridgeOn: false }, st), on = E.expectedFuel(v, { ...p, fridgeOn: true }, st), lighter = E.expectedFuel(v, { ...p, loadKg: p.loadKg * 0.8 }, st);
-      const parts = [['الاستهلاك الأساسي', r.base, '#5eead4'], ['أثر الحمولة', r.load, '#fcd34d'], ['أثر الازدحام', r.traffic, '#fb923c'], ['التوقفات', r.stops, '#a78bfa'], ['تشغيل البراد', r.fridge, '#7dd3fc']];
-      const mx = Math.max(...parts.map(x => x[1]), 0.01);
-      g('#cres').innerHTML = `<div class="calc-result"><div style="opacity:.75;font-weight:600">الوقود المتوقع للرحلة</div><div class="calc-big">${num(r.total, 1)} <small>لتر</small></div>
-        <div class="grid2" style="margin-top:16px"><div><div style="opacity:.7;font-size:13px">كلفة الوقود</div><div style="font-size:21px;font-weight:800">${money(cost)}</div></div><div><div style="opacity:.7;font-size:13px">المخصص المقترح للسائق (+${num(st.safetyMargin * 100)}% هامش)</div><div style="font-size:21px;font-weight:800;color:#fcd34d">${money(alw)}</div></div></div>
-        <div class="break">${parts.map(x => `<div class="break-row"><span>${x[0]}</span><div class="bar"><i style="width:${x[1] / mx * 100}%;background:${x[2]}"></i></div><b>${num(x[1], 1)} ل</b></div>`).join('')}</div>
-        <div style="margin-top:14px;opacity:.75;font-size:13px">المعدل: <b>${num(r.l100, 1)}</b> ل/100كم · ساعات التشغيل: <b>${num(r.hours, 1)}</b></div></div>
-        ${UI.card('💡 توصيات ذكية', `<ul style="padding-right:20px;line-height:2">
-          ${v.hasFridge ? `<li>${p.fridgeOn ? `البراد شغّال ويضيف <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}). إذا الحمولة غير مبردة أطفئه.` : `البراد مطفأ — وفّرت <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}) مقارنة بتشغيله.`}</li>` : '<li>هذه المركبة بدون براد.</li>'}
-          <li>تخفيف الحمولة 20% (توزيع على رحلتين مثلاً) يوفر <b>${num(r.total - lighter.total, 1)}</b> لتر.</li>
-          <li>الازدحام ${E.TRAFFIC_AR[p.traffic]} يضيف <b>${num(r.traffic, 1)}</b> لتر — جرّب الخروج بوقت أبكر.</li></ul>
-          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-primary" id="issue">${icon('check', 18)} اعتماد وصرف المخصص</button><button class="btn" onclick="window.print()">${icon('printer', 17)} طباعة</button></div>`, {})}`;
-      g('#issue').onclick = () => {
-        UI.confirm(`اعتماد مخصص <b>${money(alw)}</b> للسائق <b>${esc(uName(v.driverId))}</b> على المركبة <b>${esc(v.plate)}</b>؟`, 'اعتماد', false).then(ok => {
-          if (!ok) return; Store.db.trips.push({ id: Store.uid('t'), date: dayKey(new Date()), vehicleId: v.id, driverId: v.driverId, routeName: g('#cr').selectedOptions[0].text.split(' (')[0].replace('— إدخال يدوي —', 'رحلة يدوية'), routeId: g('#cr').value || null, stopCount: p.stops, stops: [], plannedKm: p.km, actualKm: 0, loadKg: p.loadKg, fridgeOn: p.fridgeOn, traffic: p.traffic, hours: +r.hours.toFixed(1), expectedL: +r.total.toFixed(1), actualL: 0, price, allowance: alw, status: 'planned' });
-          Store.save(); UI.toast('تم صرف المخصص وإنشاء رحلة بالخطة اليومية ✓'); });
-      };
+    const g = id => $(id), V = () => vById(g('#cv').value), R = () => Store.db.routes.find(r => r.id === g('#cr').value);
+    let road = null, token = 0;
+    const loadRoute = async () => {
+      const r = R(), my = ++token; g('#kmsrc').textContent = 'جاري حساب المسافة على الطرق الفعلية…';
+      const res = await Geo.route(roadPoints(r, st), st); if (my !== token) return; road = res;
+      g('#ckm').value = Math.round(res.km); g('#cst').value = r.stops.length;
+      g('#kmsrc').textContent = res.approx ? '⚠️ تقدير (بدون إنترنت): مسافة مباشرة × معامل الطريق' : '✓ مسافة الطرق الفعلية (ذهاب وعودة للمستودع)'; calc();
     };
-    g('#cv').addEventListener('change', sync);
-    g('#cr').addEventListener('change', () => { const r = Store.db.routes.find(x => x.id === g('#cr').value); if (r) { g('#ckm').value = Math.round(E.tourKm(st.depot, E.optimizeRoute(st.depot, r.stops, st).order, st)); g('#cst').value = r.stops.length; calc(); } });
-    ['#ckm', '#cst', '#cld', '#ctr', '#cpr', '#chr', '#cfr'].forEach(s => g(s).addEventListener('input', calc));
-    sync();
+    const sync = () => { const v = V(); g('#cld').max = v.maxLoadKg; g('#cld').value = Math.round(v.maxLoadKg * 0.6 / 50) * 50; g('#cpr').value = num(E.priceOf(v, st)) + ' د.ع'; g('#cfr').disabled = !v.hasFridge; if (!v.hasFridge) g('#cfr').checked = false; g('#frow').style.opacity = v.hasFridge ? 1 : .5; calc(); };
+    const calc = () => {
+      if (!road) return; const v = V(), r = R(), stops = orderedStops(r, st);
+      if (g('#kmov')) g('#ckm').readOnly = !g('#kmov').checked, g('#ckm').style.cursor = g('#kmov').checked ? '' : 'not-allowed', g('#ckm').style.opacity = g('#kmov').checked ? 1 : .75;
+      const km = +g('#ckm').value || 0, loadKg = +g('#cld').value || 0, fridgeOn = g('#cfr').checked, depart = new Date(g('#cdt').value || Date.now());
+      g('#cldv').textContent = `${num(loadKg)} كغم (${num(loadKg / v.maxLoadKg * 100)}% من الحمولة القصوى)`;
+      const cong = E.congestion(st.depot, stops, st), manual = g('#ctr').value !== 'auto' ? +g('#ctr').value : null;
+      const plan = fo => { const p = { km, stops: stops.length, loadKg, fridgeOn: fo, depart, congShare: cong.share }; if (manual != null) { const ex = E.expectedFuel(v, { km, stops: stops.length, loadKg, fridgeOn: fo, trafficLevel: manual }, st); return { level: manual, ex, hours: ex.hours }; } return E.planTrip(v, p, st); };
+      const pl = plan(fridgeOn), r0 = pl.ex, price = E.priceOf(v, st), cost = r0.total * price, alw = E.allowance(r0.total, price, st);
+      const on = plan(true).ex, off = plan(false).ex;
+      const lighter = E.expectedFuel(v, { km, stops: stops.length, loadKg: loadKg * 0.8, fridgeOn, trafficLevel: pl.level }, st);
+      const best = [5.5, 6.5, 7.5, 9.5, 10.5, 13, 15, 17.5, 19.5, 21].map(h => { const d = new Date(depart); d.setHours(Math.floor(h), (h % 1) * 60, 0, 0); const q = E.planTrip(v, { km, stops: stops.length, loadKg, fridgeOn, depart: d, congShare: cong.share }, st); return { h, l: q.ex.total, lvl: q.level, hrs: q.hours }; });
+      const bmin = Math.min(...best.map(b => b.l)), bmax = Math.max(...best.map(b => b.l));
+      const parts = [['الاستهلاك الأساسي', r0.base, '#5eead4'], ['أثر الحمولة', r0.load, '#fcd34d'], ['الازدحام والوقوف بالمحرك', r0.traffic, '#fb923c'], ['التوقفات', r0.stops, '#a78bfa'], ['تشغيل البراد', r0.fridge, '#7dd3fc']];
+      const mx = Math.max(...parts.map(x => x[1]), 0.01), lvC = E.trafficColor(pl.level);
+      g('#cres').innerHTML = `<div class="calc-result"><div style="opacity:.75;font-weight:600">الوقود المتوقع للرحلة</div><div class="calc-big">${num(r0.total, 1)} <small>لتر</small></div>
+        <div class="grid2" style="margin-top:16px"><div><div style="opacity:.7;font-size:13px">كلفة الوقود (${num(price)} د.ع/لتر)</div><div style="font-size:21px;font-weight:800">${money(cost)}</div></div><div><div style="opacity:.7;font-size:13px">المخصص المقترح للسائق (+${num(st.safetyMargin * 100)}% هامش)</div><div style="font-size:21px;font-weight:800;color:#fcd34d">${money(alw)}</div></div></div>
+        <div class="break">${parts.map(x => `<div class="break-row"><span>${x[0]}</span><div class="bar"><i style="width:${x[1] / mx * 100}%;background:${x[2]}"></i></div><b>${num(x[1], 1)} ل</b></div>`).join('')}</div>
+        <div style="margin-top:14px;opacity:.8;font-size:13px">المعدل: <b>${num(r0.l100, 1)}</b> ل/100كم · مدة الرحلة: <b>${num(pl.hours, 1)}</b> ساعة · متوسط السرعة: <b>${num(r0.speed)}</b> كم/س</div></div>
+        ${UI.card('🚦 ازدحام بغداد', `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">${UI.badge('مستوى الازدحام: ' + E.trafficLabel(pl.level) + ' (' + num(pl.level * 100) + '%)', lvC, 'activity')}${UI.badge('مناطق مزدحمة: ' + num(cong.km) + ' كم (' + num(cong.share * 100) + '% من المسار)', cong.share > .25 ? 'b-warn' : 'b-info', 'pin')}</div>
+          ${cong.names.length ? `<div style="font-size:13px;color:var(--muted);margin-bottom:10px">يمر الخط بـ: ${cong.names.map(esc).join('، ')}</div>` : ''}
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">الوقود حسب وقت الانطلاق (أفضل وقت: <span style="color:var(--ok)">${pad2(Math.floor(best.find(b => b.l === bmin).h))}:${pad2((best.find(b => b.l === bmin).h % 1) * 60)}</span>)</div>
+          ${Charts.bars({ items: best.map(b => ({ label: pad2(Math.floor(b.h)) + ':' + pad2((b.h % 1) * 60), value: b.l, color: b.l === bmin ? '#10b981' : b.l === bmax ? '#ef4444' : '#14b8a6', tip: `${pad2(Math.floor(b.h))}:${pad2((b.h % 1) * 60)} — ${num(b.l, 1)} لتر · ازدحام ${E.trafficLabel(b.lvl)} · ${num(b.hrs, 1)} ساعة` })), w: 560, h: 200, fmt: x => num(x) })}`, {})}
+        ${UI.card('💡 توصيات ذكية', `<ul style="padding-right:20px;line-height:2">
+          ${v.hasFridge ? `<li>${fridgeOn ? `البراد شغّال ويضيف <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}). إذا الحمولة غير مبردة أطفئه.` : `البراد مطفأ — وفّرت <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}) مقارنة بتشغيله.`}</li>` : '<li>هذه المركبة بدون براد.</li>'}
+          <li>الانطلاق بأفضل وقت يوفر <b>${num(r0.total - bmin, 1)}</b> لتر (≈ ${money((r0.total - bmin) * price)}) مقارنة بوقتك الحالي.</li>
+          <li>تخفيف الحمولة 20% (توزيع على رحلتين مثلاً) يوفر <b>${num(r0.total - lighter.total, 1)}</b> لتر.</li></ul>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-primary" id="issue">${icon('check', 18)} اعتماد وصرف المخصص</button><button class="btn" onclick="window.print()">${icon('printer', 17)} طباعة</button></div>`, {})}`;
+      g('#issue').onclick = () => UI.confirm(`اعتماد مخصص <b>${money(alw)}</b> للسائق <b>${esc(uName(v.driverId))}</b> على المركبة <b>${esc(v.plate)}</b>؟`, 'اعتماد', false).then(ok => {
+        if (!ok) return; const t = makeTrip({ v, route: r, stops, km, approx: road.approx, depart, loadKg, fridgeOn, manualLevel: manual }); Store.db.trips.push(t); Store.save(); Sim.sync();
+        UI.toast('تم صرف المخصص وإنشاء رحلة بالخطة اليومية ✓'); });
+    };
+    g('#cv').addEventListener('change', sync); g('#cr').addEventListener('change', loadRoute);
+    ['#cdt', '#cld', '#ctr', '#cfr', '#ckm', '#kmov'].forEach(s => g(s)?.addEventListener('input', calc));
+    sync(); loadRoute();
   };
   return { title: 'حاسبة الوقود والمخصصات', html, mount };
 };
+const pad2 = n => String(Math.round(n)).padStart(2, '0');
