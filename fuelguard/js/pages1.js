@@ -1,0 +1,210 @@
+/* الصفحات (1): لوحة التحكم، المركبات، التعبئة، حاسبة الوقود */
+const E = Engine;
+const Pages = {};
+const MS = { 'تشرين الأول': 'ت1', 'تشرين الثاني': 'ت2', 'كانون الأول': 'ك1', 'كانون الثاني': 'ك2' };
+const mshort = l => MS[l] || l;
+const FUELS = () => Object.keys(Store.db.settings.prices);
+const driverOptions = (none = true) => (none ? [{ v: '', t: '— بدون سائق —' }] : []).concat(Store.db.users.filter(u => u.role === 'driver' && u.active).map(u => ({ v: u.id, t: u.name })));
+const uName = id => (Store.db.users.find(u => u.id === id) || { name: '—' }).name;
+const vById = id => Store.db.vehicles.find(v => v.id === id);
+const FUEL_CLR = { 'ديزل': 'b-info', 'بنزين عادي': 'b-warn', 'بنزين محسن': 'b-warn', 'بنزين سوبر': 'b-danger', 'غاز': 'b-violet' };
+
+/* ================= لوحة التحكم ================= */
+Pages.dashboard = () => {
+  const db = App.scope(), now = new Date(), today = dayKey(now), m0 = today.slice(0, 7) + '-01';
+  const cur = E.report(db, m0, today);
+  const prev = E.report(db, dayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)), dayKey(new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), 28))));
+  const an = E.analyze(db), risks = E.riskScores(db, an), fc = E.forecast(db), alerts = App.alerts();
+  const openHigh = an.findings.filter(f => f.severity === 'high' && db.reviews[f.id] == null && (Date.now() - new Date(f.date)) < 60 * 864e5).length;
+  const todays = db.trips.filter(t => t.date === today);
+  const due = E.maintenance(db).filter(m => m.state !== 'ok').length;
+  const tr = UI.trend(cur.cost, prev.cost);
+  const pts = fc.history.map(h => ({ label: mshort(h.label), value: h.cost })).concat(fc.preds.slice(0, 1).map(p => ({ label: mshort(p.label), value: p.value, lo: p.lo, hi: p.hi, forecast: true })));
+  const byV = cur.byVehicle.slice().sort((a, b) => b.cost - a.cost);
+  const effRows = db.vehicles.map(v => { const iv = an.intervals.filter(i => i.vehicleId === v.id).slice(-3); return { v, a: avg(iv, i => i.l100), e: avg(iv, i => i.expL100), r: avg(iv, i => i.ratio) }; }).filter(x => x.a);
+  const lb = E.driverStats(db, an).slice(0, 4);
+  const html = `
+  <div class="stack">
+    <div class="kpis">
+      ${UI.kpi({ ic: 'wallet', grad: 'g-teal', label: 'كلفة الوقود هذا الشهر', value: num(cur.cost / 1000), unit: 'ألف د.ع', ...tr })}
+      ${UI.kpi({ ic: 'fuel', grad: 'g-blue', label: 'الوقود المستهلك', value: num(cur.liters), unit: 'لتر', trend: `${num(cur.l100, 1)} ل/100كم متوقع`, glow: 'rgba(59,130,246,.1)' })}
+      ${UI.kpi({ ic: 'route', grad: 'g-violet', label: 'المسافة المقطوعة', value: num(cur.km), unit: 'كم', trend: `كلفة الكم ${num(cur.costPerKm)} د.ع`, glow: 'rgba(139,92,246,.1)' })}
+      ${UI.kpi({ ic: 'shield', grad: openHigh ? 'g-rose' : 'g-green', label: 'تنبيهات تلاعب عالية', value: openHigh, unit: 'حالة', trend: openHigh ? 'تحتاج مراجعة فورية' : 'كل شيء طبيعي', dir: openHigh ? 'up' : 'down', glow: openHigh ? 'rgba(239,68,68,.1)' : 'rgba(16,185,129,.1)' })}
+    </div>
+    <div class="kpis">
+      ${UI.kpi({ ic: 'truck', grad: 'g-amber', label: 'رحلات اليوم', value: todays.length, unit: `(${todays.filter(t => t.status === 'active').length} جارية)`, glow: 'rgba(245,158,11,.1)' })}
+      ${UI.kpi({ ic: 'calc', grad: 'g-teal', label: 'المخصصات / الفعلي', value: num(cur.allowance / 1000), unit: `/ ${num(cur.actualCost / 1000)} ألف`, trend: cur.allowance >= cur.actualCost ? `وفر ${money(cur.allowance - cur.actualCost)}` : `تجاوز ${money(cur.actualCost - cur.allowance)}`, dir: cur.allowance >= cur.actualCost ? 'down' : 'up' })}
+      ${UI.kpi({ ic: 'nav', grad: 'g-rose', label: 'هدر المسافة (خروج عن الخطة)', value: num(cur.wasteKm), unit: 'كم', trend: `≈ ${money(cur.wasteKm * cur.costPerKm)}`, dir: 'up', glow: 'rgba(239,68,68,.08)' })}
+      ${UI.kpi({ ic: 'tool', grad: due ? 'g-amber' : 'g-green', label: 'مهام صيانة تحتاج انتباه', value: due, unit: 'مهمة', trend: due ? 'راجع صفحة الصيانة' : 'كل شيء بموعده', dir: due ? 'up' : 'down' })}
+    </div>
+    <div class="row r-2-1">
+      ${UI.card('اتجاه صرف الوقود والتنبؤ', E.monthlySeries(db).length > 2 ? Charts.line({ points: pts, budget: App.isStaff() ? db.settings.monthlyBudget : 0, fmt: Charts.short, tipFmt: p => `${p.label}: ${money(p.value)}${p.forecast ? ' (توقع)' : ''}` }) + `<div class="legend"><span><i style="background:#14b8a6"></i>الفعلي</span><span><i style="background:#14b8a6;opacity:.4"></i>توقع الشهر القادم (انحدار خطي)</span><span><i style="background:#ef4444"></i>الميزانية</span><span>أول نقطة متقطعة = توقع الشهر الحالي</span></div>` : UI.empty(), { ic: 'trend', sub: 'آخر 6 أشهر', right: `<a class="btn btn-sm" href="#/forecast">التفاصيل</a>` })}
+      ${UI.card('توزيع الكلفة بالمركبات', byV.length ? Charts.donut({ items: byV.map(r => ({ label: r.vehicle.plate.replace('بغداد ', ''), value: r.cost, tipVal: money(r.cost) })), center: [num(cur.cost / 1000) + 'K', 'د.ع هذا الشهر'] }) : UI.empty(), { ic: 'fuel' })}
+    </div>
+    <div class="row r-1-1">
+      ${UI.card('رحلات اليوم', todays.length ? todays.map(t => { const v = vById(t.vehicleId), done = t.stops.filter(s => s.done).length, pct = t.stops.length ? done / t.stops.length * 100 : (t.status === 'done' ? 100 : 0);
+        return `<div style="margin-bottom:14px"><div class="meter"><span><b style="color:var(--text)">${esc(v.plate)}</b> · ${esc(t.routeName)} · ${esc(uName(t.driverId))}</span><span>${t.status === 'done' ? 'منتهية' : t.status === 'active' ? `${done}/${t.stops.length} نقاط` : 'لم تبدأ'}</span></div><div class="bar ${t.status === 'planned' ? 'warn' : ''}"><i style="width:${pct}%"></i></div></div>`; }).join('') : UI.empty('لا توجد رحلات لليوم'), { ic: 'truck', right: `<a class="btn btn-sm" href="#/trips">الخطة اليومية</a>` })}
+      ${UI.card('كفاءة الاستهلاك الفعلي', effRows.length ? Charts.hbars(effRows.map(x => ({ label: `${x.v.plate} <span style="opacity:.7">(متوقع ${num(x.e, 1)})</span>`, value: x.a, text: `${num(x.a, 1)} ل/100كم`, cls: x.r > 1.3 ? 'danger' : x.r > 1.15 ? 'warn' : '' }))) : UI.empty(), { ic: 'gauge', sub: 'آخر 3 تعبئات' })}
+    </div>
+    <div class="row r-1-1">
+      ${UI.card('تنبيهات ذكية', alerts.length ? alerts.slice(0, 6).map(a => `<a class="alert ${a.sev}" href="${a.link}" style="display:flex"><div class="ai ${a.sev === 'high' ? 'g-rose' : a.sev === 'medium' ? 'g-amber' : 'g-blue'}">${icon(a.ic, 18)}</div><div><b>${esc(a.title)}</b><span>${esc(a.text)}</span></div></a>`).join('') : UI.empty('لا توجد تنبيهات 🎉'), { ic: 'bell' })}
+      ${UI.card('أفضل السائقين (30 يوم)', lb.length ? lb.map((d, i) => `<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div class="score-ring" style="--p:${d.score};--c:${d.score >= 80 ? 'var(--ok)' : d.score >= 60 ? 'var(--warn)' : 'var(--danger)'};width:58px;height:58px"><b style="width:44px;height:44px;font-size:15px">${d.score}</b></div><div style="flex:1"><b>${['🥇', '🥈', '🥉', ''][i]} ${esc(d.user.name)}</b><div style="color:var(--muted);font-size:12.5px">${d.trips} رحلة · ${num(d.km)} كم · هدر ${num(d.wasteKm)} كم</div></div></div>`).join('') : UI.empty(), { ic: 'users' })}
+    </div>
+  </div>`;
+  return { title: 'لوحة التحكم', html };
+};
+
+/* ================= المركبات ================= */
+Pages.vehicles = () => {
+  const db = App.scope(), an = E.analyze(db), risks = E.riskScores(db, an), canEdit = App.isStaff();
+  const card = v => {
+    const lvl = v.fuelLevel / v.tankCap * 100, rk = risks[v.id] || { score: 0 }, rl = E.riskLevel(rk.score);
+    return `<div class="card veh-card" data-id="${v.id}">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="ic g-teal" style="margin:0;width:50px;height:50px">${icon('truck', 26)}</div>
+      <div style="flex:1"><b style="font-size:16px">${esc(v.plate)}</b><div style="color:var(--muted);font-size:13px">${esc(v.brand)} ${esc(v.model)} · ${v.year}</div></div>
+      ${v.status === 'active' ? UI.badge('نشطة', 'b-ok') : UI.badge('بالصيانة', 'b-warn')}</div>
+      <div class="pill-row" style="margin-bottom:14px">${UI.badge(v.fuelType, FUEL_CLR[v.fuelType] || 'b-info', 'fuel')}${v.hasFridge ? UI.badge('براد', 'b-info', 'snow') : ''}${UI.badge(rl[1], rl[2], 'shield')}</div>
+      <div class="meter"><span>مستوى الوقود التقديري</span><span>${num(v.fuelLevel)} / ${v.tankCap} لتر</span></div>
+      <div class="bar ${lvl < 25 ? 'danger' : lvl < 45 ? 'warn' : ''}" style="margin-bottom:14px"><i style="width:${lvl}%"></i></div>
+      <dl class="kv"><dt>العداد</dt><dd>${num(v.odometer)} كم</dd><dt>الاستهلاك الأساسي</dt><dd>${v.baseL100} ل/100كم</dd><dt>الحمولة القصوى</dt><dd>${num(v.maxLoadKg)} كغم</dd><dt>السائق</dt><dd>${esc(uName(v.driverId))}</dd></dl>
+      <div class="divider"></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" data-act="info">${icon('eye', 15)} تفاصيل</button>${canEdit ? `<button class="btn btn-sm" data-act="edit">${icon('edit', 15)} تعديل</button><button class="btn btn-sm btn-danger" data-act="del">${icon('trash', 15)}</button>` : ''}</div></div>`;
+  };
+  const html = `<div class="toolbar"><div class="input-wrap grow" style="max-width:340px">${icon('search', 18)}<input id="vq" placeholder="بحث برقم اللوحة أو الموديل…"></div><span class="grow"></span>${canEdit ? `<button class="btn btn-primary" id="addV">${icon('plus', 18)} إضافة مركبة</button>` : ''}</div>
+    <div class="row r-3" id="vgrid">${db.vehicles.map(card).join('') || UI.empty('لا توجد مركبات')}</div>`;
+  const fields = (v = {}) => [
+    { name: 'plate', label: 'رقم اللوحة', value: v.plate, placeholder: 'بغداد 12345 أ' }, { name: 'brand', label: 'الشركة المصنعة', value: v.brand, placeholder: 'تويوتا' },
+    { name: 'model', label: 'الموديل', value: v.model }, { name: 'year', label: 'سنة الصنع', type: 'number', value: v.year || new Date().getFullYear(), min: 1990, max: 2035 },
+    { name: 'fuelType', label: 'نوع الوقود', type: 'select', value: v.fuelType || 'ديزل', options: FUELS().map(f => ({ v: f, t: f })) }, { name: 'tankCap', label: 'سعة الخزان (لتر)', type: 'number', value: v.tankCap, min: 10, step: 1 },
+    { name: 'baseL100', label: 'الاستهلاك الأساسي (ل/100كم، فارغة)', type: 'number', value: v.baseL100, min: 3, step: 0.1 }, { name: 'maxLoadKg', label: 'الحمولة القصوى (كغم)', type: 'number', value: v.maxLoadKg, min: 100, step: 50 },
+    { name: 'odometer', label: 'قراءة العداد الحالية (كم)', type: 'number', value: v.odometer || 0, min: 0 }, { name: 'driverId', label: 'السائق المسؤول', type: 'select', value: v.driverId || '', options: driverOptions() },
+    { name: 'status', label: 'الحالة', type: 'select', value: v.status || 'active', options: [{ v: 'active', t: 'نشطة' }, { v: 'maintenance', t: 'بالصيانة' }] },
+    { name: 'hasFridge', label: '❄️ المركبة مزوّدة ببراد (وحدة تبريد)', type: 'checkbox', value: v.hasFridge }
+  ];
+  const validate = f => !f.plate?.trim() ? 'أدخل رقم اللوحة' : !f.brand?.trim() ? 'أدخل الشركة المصنعة' : !(f.tankCap > 0) ? 'سعة الخزان غير صحيحة' : !(f.baseL100 > 0) ? 'أدخل الاستهلاك الأساسي' : !(f.maxLoadKg > 0) ? 'أدخل الحمولة القصوى' : !(f.odometer >= 0) ? 'قراءة العداد غير صحيحة' : '';
+  const mount = () => {
+    $('#vq')?.addEventListener('input', e => { const q = e.target.value.trim(); $$('.veh-card').forEach(c => { const v = vById(c.dataset.id); c.style.display = (v.plate + v.brand + v.model).includes(q) ? '' : 'none'; }); });
+    $('#addV')?.addEventListener('click', () => UI.form({ title: 'إضافة مركبة جديدة', size: 'lg', fields: fields(), onSubmit: f => {
+      const er = validate(f); if (er) return er; if (Store.db.vehicles.some(v => v.plate === f.plate.trim())) return 'رقم اللوحة موجود مسبقاً';
+      Store.db.vehicles.push({ id: Store.uid('v'), ...f, plate: f.plate.trim(), fuelLevel: f.tankCap * 0.5, startOdometer: f.odometer, createdAt: new Date().toISOString(), gps: '' }); Store.save(); UI.toast('تمت إضافة المركبة ✓'); App.render(); } }));
+    $('#vgrid')?.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return; const v = vById(b.closest('.veh-card').dataset.id);
+      if (b.dataset.act === 'edit') UI.form({ title: 'تعديل المركبة', size: 'lg', fields: fields(v), onSubmit: f => { const er = validate(f); if (er) return er; Object.assign(v, f, { plate: f.plate.trim() }); Store.save(); UI.toast('تم الحفظ ✓'); App.render(); } });
+      if (b.dataset.act === 'del') UI.confirm(`حذف المركبة <b>${esc(v.plate)}</b> وكل سجلاتها (تعبئة، رحلات، صيانة)؟`, 'حذف').then(ok => { if (!ok) return; const d = Store.db; d.vehicles = d.vehicles.filter(x => x.id !== v.id); d.fillings = d.fillings.filter(x => x.vehicleId !== v.id); d.trips = d.trips.filter(x => x.vehicleId !== v.id); d.maintenance = d.maintenance.filter(x => x.vehicleId !== v.id); Store.save(); UI.toast('تم الحذف'); App.render(); });
+      if (b.dataset.act === 'info') showVehicle(v);
+    });
+  };
+  return { title: 'المركبات', html, mount };
+};
+function showVehicle(v) {
+  const db = Store.db, ms = E.monthlySeries({ ...db, fillings: db.fillings.filter(f => f.vehicleId === v.id), trips: db.trips.filter(t => t.vehicleId === v.id) }).slice(-6);
+  const mt = E.maintenance({ ...db, vehicles: [v] });
+  const an = E.analyze(db), iv = an.intervals.filter(i => i.vehicleId === v.id), fn = an.findings.filter(f => f.vehicleId === v.id && db.reviews[f.id] !== 'dismissed');
+  UI.modal({ title: `${esc(v.plate)} — ${esc(v.brand)} ${esc(v.model)}`, size: 'lg', body: `
+    <div class="grid3" style="margin-bottom:16px"><div class="tag">العداد: ${num(v.odometer)} كم</div><div class="tag">الخزان: ${v.tankCap} لتر</div><div class="tag">${v.hasFridge ? '❄️ ببراد' : 'بدون براد'}</div></div>
+    ${ms.length > 1 ? `<h4 style="margin:6px 0">كلفة الوقود الشهرية</h4>${Charts.bars({ items: ms.map(m => ({ label: mshort(m.label), value: m.cost, tip: `${m.label}: ${money(m.cost)}` })), h: 200, w: 560 })}` : ''}
+    <div class="grid2" style="margin-top:12px"><div><h4 style="margin-bottom:8px">حالة الصيانة</h4>${mt.map(m => `<div class="meter"><span>${esc(m.task.name)}</span><span>${m.state === 'overdue' ? '🔴 متأخرة' : m.state === 'soon' ? '🟠 قريبة' : '🟢 جيدة'}</span></div><div class="bar ${m.state === 'overdue' ? 'danger' : m.state === 'soon' ? 'warn' : ''}" style="margin-bottom:9px"><i style="width:${clamp(m.pct * 100, 3, 100)}%"></i></div>`).join('')}</div>
+    <div><h4 style="margin-bottom:8px">آخر حالات الاشتباه</h4>${fn.slice(0, 5).map(f => `<div class="alert ${f.severity}"><div class="ai ${f.severity === 'high' ? 'g-rose' : 'g-amber'}">${icon('alert', 16)}</div><div><b>${fmtDate(f.date)}</b><span>${esc(f.message)}</span></div></div>`).join('') || UI.empty('لا توجد حالات 👌')}</div></div>` });
+}
+
+/* ================= سجلات التعبئة ================= */
+Pages.fillings = () => {
+  const db = App.scope(), an = E.analyze(db), byFill = {}; an.intervals.forEach(i => byFill[i.fillId] = i);
+  const flagged = {}; an.findings.forEach(f => { if (db.reviews[f.id] !== 'dismissed') (flagged[f.fillId] = flagged[f.fillId] || []).push(f); });
+  const months = [...new Set(db.fillings.map(f => E.monthKey(f.date)))].sort().reverse();
+  const html = `<div class="toolbar"><select id="fv"><option value="">كل المركبات</option>${db.vehicles.map(v => `<option value="${v.id}">${esc(v.plate)}</option>`).join('')}</select>
+    <select id="fm"><option value="">كل الأشهر</option>${months.map(m => `<option value="${m}">${E.monthLabel(m)} ${m.slice(0, 4)}</option>`).join('')}</select>
+    <select id="ff"><option value="">كل السجلات</option><option value="1">المشبوهة فقط</option></select><span class="grow"></span>
+    <button class="btn" id="expF">${icon('download', 17)} تصدير CSV</button><button class="btn btn-primary" id="addF">${icon('plus', 18)} تسجيل تعبئة</button></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المركبة</th><th>السائق</th><th>اللترات</th><th>سعر اللتر</th><th>الإجمالي</th><th>العداد</th><th>ل/100كم</th><th>المحطة</th><th>الحالة</th>${App.isStaff() ? '<th></th>' : ''}</tr></thead><tbody id="ftb"></tbody></table></div><div id="fcount" style="margin-top:10px;color:var(--muted);font-size:13px"></div></div>`;
+  const rows = () => {
+    const vq = $('#fv').value, mq = $('#fm').value, fq = $('#ff').value;
+    const list = db.fillings.filter(f => (!vq || f.vehicleId === vq) && (!mq || E.monthKey(f.date) === mq) && (!fq || flagged[f.id])).sort((a, b) => new Date(b.date) - new Date(a.date));
+    $('#ftb').innerHTML = list.slice(0, 120).map(f => { const v = vById(f.vehicleId) || { plate: '—' }, iv = byFill[f.id], fl = flagged[f.id] || [], worst = fl.find(x => x.severity === 'high') ? 'high' : fl.length ? 'medium' : '';
+      return `<tr><td>${fmtDT(f.date)}</td><td><b>${esc(v.plate)}</b></td><td>${esc(uName(f.driverId))}</td><td>${num(f.liters, 1)}${f.full ? '' : ' <small style="color:var(--muted)">(جزئية)</small>'}</td><td>${num(f.pricePerL)}</td><td>${money(f.liters * f.pricePerL)}</td><td>${num(f.odometer)}</td><td>${iv ? num(iv.l100, 1) : '—'}</td><td>${esc(f.station || '—')}</td>
+      <td>${worst ? UI.badge(`${fl.length} ملاحظة`, worst === 'high' ? 'b-danger' : 'b-warn', 'alert') : UI.badge('سليمة', 'b-ok', 'check')}</td>${App.isStaff() ? `<td><button class="btn btn-sm btn-danger" data-del="${f.id}" title="حذف">${icon('trash', 14)}</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="11">${UI.empty()}</td></tr>`;
+    $('#fcount').textContent = `عرض ${Math.min(list.length, 120)} من ${list.length} سجل`;
+    return list;
+  };
+  const mount = () => {
+    rows(); ['#fv', '#fm', '#ff'].forEach(s => $(s).addEventListener('change', rows));
+    $('#expF').onclick = () => { const l = rows(); UI.download('fuel-fillings.csv', UI.csv([['التاريخ', 'المركبة', 'السائق', 'اللترات', 'سعر اللتر', 'الإجمالي', 'العداد', 'المحطة']].concat(l.map(f => [fmtDT(f.date), vById(f.vehicleId)?.plate, uName(f.driverId), f.liters, f.pricePerL, Math.round(f.liters * f.pricePerL), f.odometer, f.station])))); };
+    $('#ftb').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; UI.confirm('حذف سجل التعبئة؟', 'حذف').then(ok => { if (ok) { Store.db.fillings = Store.db.fillings.filter(f => f.id !== b.dataset.del); Store.save(); UI.toast('تم الحذف'); App.render(); } }); });
+    $('#addF').onclick = () => addFilling();
+  };
+  return { title: 'سجلات التعبئة', html, mount };
+};
+function addFilling(vehicleId) {
+  const db = Store.db, vs = App.scope().vehicles, st = db.settings;
+  if (!vs.length) return UI.toast('لا توجد مركبات متاحة', 'err');
+  const v0 = vs.find(v => v.id === vehicleId) || vs[0], now = new Date(), loc = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  UI.form({ title: 'تسجيل تعبئة وقود', size: 'lg', submit: 'حفظ التعبئة',
+    fields: [{ name: 'vehicleId', label: 'المركبة', type: 'select', value: v0.id, options: vs.map(v => ({ v: v.id, t: `${v.plate} — ${v.brand} ${v.model}` })) }, { name: 'date', label: 'التاريخ والوقت', type: 'datetime-local', value: loc },
+      { name: 'liters', label: 'الكمية (لتر)', type: 'number', min: 1, step: 0.1 }, { name: 'pricePerL', label: 'سعر اللتر (د.ع)', type: 'number', min: 1, value: E.priceOf(v0, st) },
+      { name: 'odometer', label: 'قراءة العداد (كم)', type: 'number', min: 0, value: v0.odometer }, { name: 'station', label: 'المحطة', value: '' },
+      { name: 'full', label: '⛽ تعبئة كاملة للخزان (مهم لدقة كشف التلاعب)', type: 'checkbox', value: true, span: 2 }, { name: 'note', label: 'ملاحظات', type: 'textarea', span: 2 }],
+    onInput: (n, api) => {
+      const v = vById(api.get('vehicleId')); if (!v) return;
+      if (n === 'vehicleId') { api.set('pricePerL', E.priceOf(v, st)); api.set('odometer', v.odometer); }
+      const l = parseFloat(api.get('liters')) || 0, p = parseFloat(api.get('pricePerL')) || 0, o = parseFloat(api.get('odometer')) || 0, w = [];
+      if (l > v.tankCap * 1.03) w.push(`⚠️ الكمية أكبر من سعة الخزان (${v.tankCap} لتر)`);
+      if (p > E.priceOf(v, st) * 1.12) w.push(`⚠️ السعر أعلى من الرسمي (${num(E.priceOf(v, st))})`);
+      if (o && o <= v.odometer && n === 'odometer') w.push(`⚠️ العداد (${num(o)}) لا يزيد عن آخر قراءة (${num(v.odometer)})`);
+      api.hint(`<div style="font-size:13px;color:var(--muted)">آخر عداد: <b>${num(v.odometer)}</b> كم · السائق: <b>${esc(uName(v.driverId))}</b> · الإجمالي: <b style="color:var(--text)">${money(l * p)}</b></div>${w.map(x => `<div class="badge b-warn" style="margin-top:6px;display:flex">${x}</div>`).join('')}`);
+    },
+    onSubmit: f => {
+      if (!(f.liters > 0)) return 'أدخل كمية الوقود'; if (!(f.pricePerL > 0)) return 'أدخل سعر اللتر'; if (!(f.odometer > 0)) return 'أدخل قراءة العداد'; if (!f.date) return 'حدد التاريخ';
+      const v = vById(f.vehicleId); db.fillings.push({ id: Store.uid('f'), vehicleId: v.id, driverId: App.user.role === 'driver' ? App.user.id : v.driverId, date: new Date(f.date).toISOString(), liters: f.liters, pricePerL: f.pricePerL, odometer: f.odometer, full: f.full, station: f.station.trim(), note: f.note.trim() });
+      if (f.odometer > v.odometer) v.odometer = f.odometer; v.fuelLevel = f.full ? v.tankCap : Math.min(v.tankCap, v.fuelLevel + f.liters);
+      Store.save(); UI.toast('تم تسجيل التعبئة ✓'); const hit = E.analyze(db).findings.filter(x => x.fillId === db.fillings[db.fillings.length - 1].id);
+      if (hit.length) setTimeout(() => UI.toast(`⚠️ رصد النظام ${hit.length} ملاحظة على هذه التعبئة`, 'warn'), 600); App.render(); } });
+}
+
+/* ================= حاسبة الوقود والمخصصات ================= */
+Pages.calculator = () => {
+  const db = App.scope(), st = db.settings, vs = db.vehicles;
+  if (!vs.length) return { title: 'حاسبة الوقود', html: UI.empty('لا توجد مركبات') };
+  const v0 = vs[0];
+  const html = `<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)">
+    <div class="card"><div class="card-h"><span style="color:var(--primary)">${icon('calc', 20)}</span><h3>بيانات الرحلة</h3></div>
+      <div class="field"><label>المركبة</label><select id="cv">${vs.map(v => `<option value="${v.id}">${esc(v.plate)} — ${esc(v.brand)} ${esc(v.model)}${v.hasFridge ? ' ❄️' : ''}</option>`).join('')}</select></div>
+      <div class="field"><label>خط السير (اختياري — يعبّي المسافة والتوقفات تلقائياً)</label><select id="cr"><option value="">— إدخال يدوي —</option>${db.routes.map(r => `<option value="${r.id}">${esc(r.name)} (${r.stops.length} نقاط)</option>`).join('')}</select></div>
+      <div class="grid2"><div class="field"><label>المسافة الكلية (كم)</label><input id="ckm" type="number" min="1" value="80"></div><div class="field"><label>عدد نقاط التوقف</label><input id="cst" type="number" min="0" value="10"></div></div>
+      <div class="field"><label>وزن الحمولة: <b id="cldv"></b></label><input id="cld" type="range" min="0" step="50"></div>
+      <div class="grid2"><div class="field"><label>حالة الازدحام</label><select id="ctr"><option value="low">خفيف</option><option value="medium" selected>متوسط</option><option value="high">مزدحم</option></select></div><div class="field"><label>سعر اللتر (د.ع)</label><input id="cpr" type="number" min="1"></div></div>
+      <div class="field"><label>ساعات التشغيل (اتركها فارغة للحساب التلقائي)</label><input id="chr" type="number" min="0" step="0.5" placeholder="تلقائي"></div>
+      <div class="fridge-toggle" id="frow"><div style="display:flex;gap:12px;align-items:center"><span style="color:#2563eb">${icon('snow', 26)}</span><div><b>تشغيل البراد (وحدة التبريد)</b><div style="font-size:12.5px;color:var(--muted)">للحوم والألبان والمواد المبردة. إطفاؤه يوفر وقود</div></div></div><label class="switch"><input type="checkbox" id="cfr"><span></span></label></div>
+    </div>
+    <div class="stack" id="cres"></div></div>`;
+  const mount = () => {
+    const g = id => $(id), V = () => vById(g('#cv').value);
+    const sync = () => { const v = V(); g('#cld').max = v.maxLoadKg; g('#cld').value = Math.round(v.maxLoadKg * 0.6 / 50) * 50; g('#cpr').value = E.priceOf(v, st); g('#cfr').disabled = !v.hasFridge; if (!v.hasFridge) g('#cfr').checked = false; g('#frow').style.opacity = v.hasFridge ? 1 : .5; calc(); };
+    const calc = () => {
+      const v = V(), p = { km: +g('#ckm').value || 0, stops: +g('#cst').value || 0, loadKg: +g('#cld').value || 0, traffic: g('#ctr').value, fridgeOn: g('#cfr').checked, hours: g('#chr').value };
+      g('#cldv').textContent = `${num(p.loadKg)} كغم (${num(p.loadKg / v.maxLoadKg * 100)}% من الحمولة القصوى)`;
+      const price = +g('#cpr').value || 0, r = E.expectedFuel(v, p, st), cost = r.total * price, alw = E.allowance(r.total, price, st);
+      const off = E.expectedFuel(v, { ...p, fridgeOn: false }, st), on = E.expectedFuel(v, { ...p, fridgeOn: true }, st), lighter = E.expectedFuel(v, { ...p, loadKg: p.loadKg * 0.8 }, st);
+      const parts = [['الاستهلاك الأساسي', r.base, '#5eead4'], ['أثر الحمولة', r.load, '#fcd34d'], ['أثر الازدحام', r.traffic, '#fb923c'], ['التوقفات', r.stops, '#a78bfa'], ['تشغيل البراد', r.fridge, '#7dd3fc']];
+      const mx = Math.max(...parts.map(x => x[1]), 0.01);
+      g('#cres').innerHTML = `<div class="calc-result"><div style="opacity:.75;font-weight:600">الوقود المتوقع للرحلة</div><div class="calc-big">${num(r.total, 1)} <small>لتر</small></div>
+        <div class="grid2" style="margin-top:16px"><div><div style="opacity:.7;font-size:13px">كلفة الوقود</div><div style="font-size:21px;font-weight:800">${money(cost)}</div></div><div><div style="opacity:.7;font-size:13px">المخصص المقترح للسائق (+${num(st.safetyMargin * 100)}% هامش)</div><div style="font-size:21px;font-weight:800;color:#fcd34d">${money(alw)}</div></div></div>
+        <div class="break">${parts.map(x => `<div class="break-row"><span>${x[0]}</span><div class="bar"><i style="width:${x[1] / mx * 100}%;background:${x[2]}"></i></div><b>${num(x[1], 1)} ل</b></div>`).join('')}</div>
+        <div style="margin-top:14px;opacity:.75;font-size:13px">المعدل: <b>${num(r.l100, 1)}</b> ل/100كم · ساعات التشغيل: <b>${num(r.hours, 1)}</b></div></div>
+        ${UI.card('💡 توصيات ذكية', `<ul style="padding-right:20px;line-height:2">
+          ${v.hasFridge ? `<li>${p.fridgeOn ? `البراد شغّال ويضيف <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}). إذا الحمولة غير مبردة أطفئه.` : `البراد مطفأ — وفّرت <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}) مقارنة بتشغيله.`}</li>` : '<li>هذه المركبة بدون براد.</li>'}
+          <li>تخفيف الحمولة 20% (توزيع على رحلتين مثلاً) يوفر <b>${num(r.total - lighter.total, 1)}</b> لتر.</li>
+          <li>الازدحام ${E.TRAFFIC_AR[p.traffic]} يضيف <b>${num(r.traffic, 1)}</b> لتر — جرّب الخروج بوقت أبكر.</li></ul>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-primary" id="issue">${icon('check', 18)} اعتماد وصرف المخصص</button><button class="btn" onclick="window.print()">${icon('printer', 17)} طباعة</button></div>`, {})}`;
+      g('#issue').onclick = () => {
+        UI.confirm(`اعتماد مخصص <b>${money(alw)}</b> للسائق <b>${esc(uName(v.driverId))}</b> على المركبة <b>${esc(v.plate)}</b>؟`, 'اعتماد', false).then(ok => {
+          if (!ok) return; Store.db.trips.push({ id: Store.uid('t'), date: dayKey(new Date()), vehicleId: v.id, driverId: v.driverId, routeName: g('#cr').selectedOptions[0].text.split(' (')[0].replace('— إدخال يدوي —', 'رحلة يدوية'), routeId: g('#cr').value || null, stopCount: p.stops, stops: [], plannedKm: p.km, actualKm: 0, loadKg: p.loadKg, fridgeOn: p.fridgeOn, traffic: p.traffic, hours: +r.hours.toFixed(1), expectedL: +r.total.toFixed(1), actualL: 0, price, allowance: alw, status: 'planned' });
+          Store.save(); UI.toast('تم صرف المخصص وإنشاء رحلة بالخطة اليومية ✓'); });
+      };
+    };
+    g('#cv').addEventListener('change', sync);
+    g('#cr').addEventListener('change', () => { const r = Store.db.routes.find(x => x.id === g('#cr').value); if (r) { g('#ckm').value = Math.round(E.tourKm(st.depot, E.optimizeRoute(st.depot, r.stops, st).order, st)); g('#cst').value = r.stops.length; calc(); } });
+    ['#ckm', '#cst', '#cld', '#ctr', '#cpr', '#chr', '#cfr'].forEach(s => g(s).addEventListener('input', calc));
+    sync();
+  };
+  return { title: 'حاسبة الوقود والمخصصات', html, mount };
+};
