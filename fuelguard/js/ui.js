@@ -69,10 +69,14 @@ const UI = {
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   csv(rows) { return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'); },
+  rateWord(s) { return s >= 85 ? ['ممتاز', 'var(--ok)'] : s >= 70 ? ['زين', 'var(--ok)'] : s >= 50 ? ['انتبه', 'var(--warn)'] : ['خطر', 'var(--danger)']; },
+  ring(score, { size = 74, invert = false } = {}) { const [w, c] = invert ? UI.riskWord(score) : UI.rateWord(score); return `<div class="score-ring" title="${Math.round(score)} من 100" style="--p:${invert ? 100 - score : score};--c:${c};width:${size}px;height:${size}px"><b style="width:${size - 16}px;height:${size - 16}px;font-size:${size > 60 ? 14 : 12}px">${w}</b></div>`; },
+  riskWord(r) { return r >= 60 ? ['خطر', 'var(--danger)'] : r >= 30 ? ['انتبه', 'var(--warn)'] : ['سليمة', 'var(--ok)']; },
   empty: (t = 'لا توجد بيانات') => `<div class="empty">${icon('info', 28)}<div>${t}</div></div>`,
   trend(cur, prev, goodWhenDown = true) {
     if (!prev) return { trend: '', dir: '' };
-    const p = (cur / prev - 1) * 100, up = p >= 0;
-    return { trend: `${up ? '▲' : '▼'} ${num(Math.abs(p))}% عن الفترة السابقة`, dir: (up === goodWhenDown) ? 'up' : 'down' };
+    const p = (cur / prev - 1) * 100, up = p >= 0, a = Math.abs(p);
+    if (a < 4) return { trend: '● تقريباً مثل الشهر الماضي', dir: '' };
+    return { trend: `${up ? '▲ أكثر' : '▼ أقل'} ${a > 25 ? 'بكثير' : 'شوية'} من الشهر الماضي`, dir: (up === goodWhenDown) ? 'up' : 'down' };
   }
 };

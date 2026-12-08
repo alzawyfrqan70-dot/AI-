@@ -35,7 +35,7 @@ const App = {
     this._leave.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); this._leave = [];
     let p;
     try { p = Pages[key](); } catch (e) { console.error(e); p = { title: 'خطأ', html: UI.card('حدث خطأ', `<p style="color:var(--danger)">${esc(e.message)}</p>`) }; }
-    $('#content').innerHTML = p.html; $('#ptitle').textContent = p.title; document.title = `${p.title} — FuelGuard`;
+    $('#content').innerHTML = p.html; $('#ptitle').textContent = p.title; document.title = `${p.title} — شكد لتر`;
     $$('.nav a').forEach(a => a.classList.toggle('active', a.dataset.k === key));
     if (this._last !== key) window.scrollTo(0, 0); this._last = key;
     try { p.mount && p.mount(); } catch (e) { console.error(e); UI.toast('خطأ بالصفحة: ' + e.message, 'err'); }
@@ -54,10 +54,12 @@ function applyTheme(t) { document.documentElement.setAttribute('data-theme', t);
 /* ---------- الدخول والتسجيل ---------- */
 function showAuth() {
   App.user = null; $('#chatWrap')?.remove();
-  $('#app').innerHTML = `<div class="auth"><div class="auth-hero"><div class="brand"><div class="logo">${icon('fuel', 26)}</div><div>FuelGuard<small>نظام ذكي لإدارة ومراقبة الوقود</small></div></div>
-    <div><div class="hero-title">اعرف أين يذهب <span>كل لتر وقود</span><br>ولا تدفع دينار زيادة</div><p class="hero-sub">حساب دقيق لمخصصات السائقين، رصد تلقائي للتلاعب وسرقة الوقود، تنبؤ بالميزانية، وإدارة كاملة للأسطول والمسارات.</p>
-    <div class="hero-feats">${[['calc', 'سعر موحد 400 د.ع'], ['shield', 'كشف التلاعب'], ['eye', 'مراقبة المندوب'], ['route', 'مسافات فعلية + ازدحام بغداد'], ['nav', 'تتبع GPS'], ['sparkle', 'مساعد ذكي']].map(f => `<div class="hero-feat">${icon(f[0], 20)} ${f[1]}</div>`).join('')}</div></div>
-    <div style="opacity:.6;font-size:13px">مشروع تخرج — نظام إدارة الوقود للأساطيل</div></div>
+  $('#app').innerHTML = `<div class="auth"><div class="auth-hero"><div class="brand"><div class="logo">${icon('fuel', 26)}</div><div>شكد لتر<small>وين راح البنزين؟ نعرفلك</small></div></div>
+    <div><div class="hero-title">شكد صرفت؟ <span>وين راح كل لتر؟</span></div><p class="hero-sub">برنامج بسيط يحسبلك البنزين المطلوب لكل مندوب، يراقب الطريق، وينبهك إذا صار شي مو طبيعي. سعر اللتر 400 دينار وتحدده الإدارة بس.</p>
+    <div class="hero-mini"><span>⛽ حساب دقيق</span><span>📍 تتبع حي</span><span>🛡️ منع التلاعب</span></div></div>
+    <div class="scene"><div class="float-drops"><span style="left:12%;bottom:120px;animation-delay:0s">●</span><span style="left:55%;bottom:130px;animation-delay:2s">●</span><span style="left:80%;bottom:110px;animation-delay:4s">●</span></div><div class="hills"></div><div class="city"></div><div class="road"></div>
+      <div class="pole"><div class="sign">⛽ 400<small>دينار / لتر</small></div><i></i></div>
+      <div class="truck"><svg viewBox="0 0 150 76" width="150"><rect x="44" y="8" width="100" height="42" rx="5" fill="#fdfcf9"/><rect x="44" y="30" width="100" height="8" fill="#6bb8ad"/><text x="94" y="25" font-size="13" font-weight="800" fill="#2f766f" text-anchor="middle" font-family="Cairo,sans-serif">شكد لتر</text><path d="M44 18H22q-6 0-9 5L4 38q-2 4-2 8v6q0 3 3 3h39z" fill="#d9a441"/><path d="M21 22h-6l-8 15h20V22z" fill="#cfe7ee"/><rect x="2" y="50" width="142" height="7" rx="3" fill="#2f4a4e"/><g class="w"><circle cx="30" cy="58" r="11" fill="#243438"/><circle cx="30" cy="58" r="5" fill="#b4c2c3"/><rect x="29" y="49" width="2" height="18" fill="#243438"/></g><g class="w"><circle cx="106" cy="58" r="11" fill="#243438"/><circle cx="106" cy="58" r="5" fill="#b4c2c3"/><rect x="105" y="49" width="2" height="18" fill="#243438"/></g><g class="w"><circle cx="128" cy="58" r="11" fill="#243438"/><circle cx="128" cy="58" r="5" fill="#b4c2c3"/><rect x="127" y="49" width="2" height="18" fill="#243438"/></g><circle cx="3" cy="44" r="3" fill="#fff3b0"/></svg></div></div></div>
     <div class="auth-panel"><div class="auth-card"><h2 id="atitle">أهلاً بعودتك 👋</h2><div class="sub" id="asub">سجّل الدخول للمتابعة</div>
     <div class="tabs-sm"><button class="active" data-t="login">تسجيل الدخول</button><button data-t="reg">حساب جديد</button></div>
     <form id="aform" novalidate><div id="regf" style="display:none"><div class="field"><label>الاسم الكامل</label><div class="input-wrap">${icon('user', 18)}<input id="an" placeholder="مثال: علي حسين"></div></div></div>
@@ -75,7 +77,7 @@ function showAuth() {
 /* ---------- الغلاف ---------- */
 function buildShell() {
   const u = App.user;
-  $('#app').innerHTML = `<div class="shell"><aside class="sidebar"><div class="brand"><div class="logo">${icon('fuel', 24)}</div><div>FuelGuard<small>إدارة الوقود الذكية</small></div></div>
+  $('#app').innerHTML = `<div class="shell"><aside class="sidebar"><div class="brand"><div class="logo">${icon('fuel', 24)}</div><div>شكد لتر<small>إدارة الوقود الذكية</small></div></div>
     <nav class="nav">${NAV.map(g => { const its = g.items.filter(i => App.can(i.k)); return its.length ? `<div class="nav-group">${g.g}</div>${its.map(i => `<a data-k="${i.k}" href="#/${i.k}">${icon(i.i, 20)}<span>${i.t}</span>${i.badge ? '<span class="badge-n" id="navSec" style="display:none"></span>' : ''}</a>`).join('')}` : ''; }).join('')}
       <div class="nav-group">الذكاء</div><a id="navAI">${icon('sparkle', 20)}<span>المساعد الذكي</span></a></nav>
     <div class="side-user"><div class="avatar">${esc(u.name[0])}</div><div style="flex:1;min-width:0"><div class="nm">${esc(u.name)}</div><div class="rl">${ROLE_AR[u.role]}</div></div><button class="icon-btn" id="logout" title="تسجيل الخروج" style="background:transparent;border-color:rgba(255,255,255,.12);color:#a9b7cc">${icon('logout', 18)}</button></div></aside>
@@ -83,7 +85,7 @@ function buildShell() {
       <div class="top-actions"><button class="btn btn-sm btn-primary" id="quickFill">${icon('fuel', 16)} تعبئة جديدة</button><button class="icon-btn" id="bell" title="التنبيهات">${icon('bell', 19)}<span class="dot" id="bellN"></span></button><button class="icon-btn" id="themeBtn" title="الوضع الليلي"></button></div></header>
       <main class="content" id="content"></main></div></div>
     <div id="chatWrap"><button class="fab" id="fab" title="المساعد الذكي">${icon('sparkle', 28)}</button>
-    <div class="chat" id="chat"><div class="chat-h"><div class="avatar">${icon('sparkle', 22)}</div><div style="flex:1"><b>مساعد FuelGuard</b><small>يحلل بياناتك ويجاوب فوراً</small></div><button class="icon-btn" id="chatX" style="background:rgba(255,255,255,.15);border:0;color:#fff">${icon('x', 18)}</button></div>
+    <div class="chat" id="chat"><div class="chat-h"><div class="avatar">${icon('sparkle', 22)}</div><div style="flex:1"><b>مساعد شكد لتر</b><small>يحلل بياناتك ويجاوب فوراً</small></div><button class="icon-btn" id="chatX" style="background:rgba(255,255,255,.15);border:0;color:#fff">${icon('x', 18)}</button></div>
       <div class="chat-body" id="cb"></div><div class="chips" id="cchips"></div><form class="chat-in" id="cform"><input id="cin" placeholder="اسألني: تقرير اليوم، في تلاعب؟…" autocomplete="off"><button class="btn btn-primary" style="padding:10px 14px" type="submit">${icon('send', 18)}</button></form></div></div>`;
   applyTheme(localStorage.getItem('fg_theme') || 'light');
   $('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
@@ -100,7 +102,7 @@ function initChat() {
   const add = (h, who) => { const d = document.createElement('div'); d.className = 'msg ' + who; d.innerHTML = h; body.appendChild(d); body.scrollTop = body.scrollHeight; return d; };
   const ask = q => { q = q.trim(); if (!q) return; add(esc(q), 'user'); const t = add('<span class="typing"><i></i><i></i><i></i></span>', 'bot');
     setTimeout(() => { let h; try { h = Engine.assistant(q, App.scope()); } catch (e) { h = 'صار خطأ أثناء التحليل: ' + esc(e.message); } t.innerHTML = h; body.scrollTop = body.scrollHeight; }, 550 + Math.random() * 400); };
-  add(`هلا <b>${esc(App.user.name.split(' ')[0])}</b> 👋<br>أني مساعد FuelGuard. أحلل بياناتك وأجاوبك: تقارير يومية وشهرية، التلاعب، الميزانية، الصيانة والسائقين. اختار من الأسفل أو اكتب سؤالك.`, 'bot');
+  add(`هلا <b>${esc(App.user.name.split(' ')[0])}</b> 👋<br>أني مساعد شكد لتر. أحلل بياناتك وأجاوبك: تقارير يومية وشهرية، التلاعب، الميزانية، الصيانة والسائقين. اختار من الأسفل أو اكتب سؤالك.`, 'bot');
   $('#cchips').innerHTML = CH.map(c => `<button class="chip" type="button">${c}</button>`).join('');
   $('#cchips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) ask(c.textContent); });
   $('#cform').onsubmit = e => { e.preventDefault(); const i = $('#cin'); ask(i.value); i.value = ''; };

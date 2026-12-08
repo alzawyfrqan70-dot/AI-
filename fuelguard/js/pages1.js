@@ -23,22 +23,29 @@ Pages.dashboard = () => {
   const byV = cur.byVehicle.slice().sort((a, b) => b.cost - a.cost);
   const effRows = db.vehicles.map(v => { const iv = an.intervals.filter(i => i.vehicleId === v.id).slice(-3); return { v, a: avg(iv, i => i.l100), e: avg(iv, i => i.expL100), r: avg(iv, i => i.ratio) }; }).filter(x => x.a);
   const lb = E.driverStats(db, an).slice(0, 4);
+  const doneT = todays.filter(t => t.status === 'done').length, hour = now.getHours(), greet = hour < 12 ? 'صباح الخير' : hour < 17 ? 'نهارك سعيد' : 'مساء الخير';
+  const issues = openHigh + due, good = issues === 0, over = cur.allowance && cur.actualCost > cur.allowance;
   const html = `
   <div class="stack">
+    <div class="hello ${good ? 'ok' : 'warn'}"><div class="hello-ic">${icon(good ? 'check' : 'bell', 30)}</div><div style="flex:1"><h2>${greet} ${esc(App.user.name.split(' ')[0])} 👋</h2>
+      <p>${good ? 'كل شي ماشي زين اليوم، ما كو شي يحتاج تدخل.' : `كو <b>${issues}</b> شي يحتاج تشوفه${openHigh ? ` (منها <b>${openHigh}</b> مشبوهة بالوقود)` : ''}.`}</p>
+      <p class="hello-sub">هذا الشهر صرفنا <b>${num(cur.cost / 1000)} ألف دينار</b> على البنزين (${num(cur.liters)} لتر)${prev.cost ? ` — ${cur.cost > prev.cost * 1.04 ? 'أكثر من الشهر الماضي' : cur.cost < prev.cost * 0.96 ? 'أقل من الشهر الماضي 👍' : 'تقريباً مثل الشهر الماضي'}` : ''}.</p></div>
+      ${alerts.length ? `<a class="btn btn-primary" href="${alerts[0].link}">شوف الأهم</a>` : ''}</div>
     <div class="kpis">
-      ${UI.kpi({ ic: 'wallet', grad: 'g-teal', label: 'كلفة الوقود هذا الشهر', value: num(cur.cost / 1000), unit: 'ألف د.ع', ...tr })}
-      ${UI.kpi({ ic: 'fuel', grad: 'g-blue', label: 'الوقود المستهلك', value: num(cur.liters), unit: 'لتر', trend: `${num(cur.l100, 1)} ل/100كم متوقع`, glow: 'rgba(59,130,246,.1)' })}
-      ${UI.kpi({ ic: 'route', grad: 'g-violet', label: 'المسافة المقطوعة', value: num(cur.km), unit: 'كم', trend: `كلفة الكم ${num(cur.costPerKm)} د.ع`, glow: 'rgba(139,92,246,.1)' })}
-      ${UI.kpi({ ic: 'shield', grad: openHigh ? 'g-rose' : 'g-green', label: 'تنبيهات تلاعب عالية', value: openHigh, unit: 'حالة', trend: openHigh ? 'تحتاج مراجعة فورية' : 'كل شيء طبيعي', dir: openHigh ? 'up' : 'down', glow: openHigh ? 'rgba(239,68,68,.1)' : 'rgba(16,185,129,.1)' })}
+      ${UI.kpi({ ic: 'wallet', grad: 'g-teal', label: 'صرفنا هذا الشهر', value: num(cur.cost / 1000), unit: 'ألف دينار', ...tr })}
+      ${UI.kpi({ ic: 'truck', grad: 'g-amber', label: 'رحلات اليوم', value: `${doneT} من ${todays.length}`, unit: 'خلصت', trend: todays.length - doneT ? `${todays.length - doneT} باقية` : (todays.length ? 'كلها خلصت ✓' : 'ما كو رحلات'), dir: '' })}
+      ${UI.kpi({ ic: 'shield', grad: openHigh ? 'g-rose' : 'g-green', label: 'شبهات تلاعب', value: openHigh || 'ما كو', unit: openHigh ? 'حالة' : '', trend: openHigh ? 'تحتاج مراجعة' : 'كل شي طبيعي', dir: openHigh ? 'up' : 'down' })}
+      ${UI.kpi({ ic: 'tool', grad: due ? 'g-amber' : 'g-green', label: 'صيانة تحتاج انتباه', value: due || 'ما كو', unit: due ? 'مهمة' : '', trend: due ? 'راجع الصيانة' : 'كل شي بموعده', dir: due ? 'up' : 'down' })}
     </div>
-    <div class="kpis">
-      ${UI.kpi({ ic: 'truck', grad: 'g-amber', label: 'رحلات اليوم', value: todays.length, unit: `(${todays.filter(t => t.status === 'active').length} جارية)`, glow: 'rgba(245,158,11,.1)' })}
-      ${UI.kpi({ ic: 'calc', grad: 'g-teal', label: 'المخصصات / الفعلي', value: num(cur.allowance / 1000), unit: `/ ${num(cur.actualCost / 1000)} ألف`, trend: cur.allowance >= cur.actualCost ? `وفر ${money(cur.allowance - cur.actualCost)}` : `تجاوز ${money(cur.actualCost - cur.allowance)}`, dir: cur.allowance >= cur.actualCost ? 'down' : 'up' })}
-      ${UI.kpi({ ic: 'nav', grad: 'g-rose', label: 'هدر المسافة (خروج عن الخطة)', value: num(cur.wasteKm), unit: 'كم', trend: `≈ ${money(cur.wasteKm * cur.costPerKm)}`, dir: 'up', glow: 'rgba(239,68,68,.08)' })}
-      ${UI.kpi({ ic: 'tool', grad: due ? 'g-amber' : 'g-green', label: 'مهام صيانة تحتاج انتباه', value: due, unit: 'مهمة', trend: due ? 'راجع صفحة الصيانة' : 'كل شيء بموعده', dir: due ? 'up' : 'down' })}
-    </div>
+    <details class="more"><summary>${icon('trend', 16)} تفاصيل أكثر (المسافة، الوفر، هدر الطريق…)</summary>
+    <div class="kpis" style="margin-top:14px">
+      ${UI.kpi({ ic: 'route', grad: 'g-violet', label: 'المسافة المقطوعة', value: num(cur.km), unit: 'كم', trend: `كل كيلو يكلف ${num(cur.costPerKm)} دينار` })}
+      ${UI.kpi({ ic: 'calc', grad: 'g-teal', label: 'المخصص مقابل الفعلي', value: cur.allowance >= cur.actualCost ? 'وفرنا' : 'تجاوزنا', unit: money(Math.abs(cur.allowance - cur.actualCost)), dir: over ? 'up' : 'down', trend: over ? 'الصرف أكثر من المخصص' : 'الصرف ضمن المخصص' })}
+      ${UI.kpi({ ic: 'nav', grad: 'g-rose', label: 'كم كيلو راحت هدر؟', value: num(cur.wasteKm), unit: 'كم', trend: `يعني حوالي ${money(cur.wasteKm * cur.costPerKm)}`, dir: cur.wasteKm > 20 ? 'up' : '' })}
+      ${UI.kpi({ ic: 'fuel', grad: 'g-blue', label: 'المركبات تصرف بالمعدل', value: num(cur.l100, 1), unit: 'لتر لكل 100 كم' })}
+    </div></details>
     <div class="row r-2-1">
-      ${UI.card('اتجاه صرف الوقود والتنبؤ', E.monthlySeries(db).length > 2 ? Charts.line({ points: pts, budget: App.isStaff() ? db.settings.monthlyBudget : 0, fmt: Charts.short, tipFmt: p => `${p.label}: ${money(p.value)}${p.forecast ? ' (توقع)' : ''}` }) + `<div class="legend"><span><i style="background:#14b8a6"></i>الفعلي</span><span><i style="background:#14b8a6;opacity:.4"></i>توقع الشهر القادم (انحدار خطي)</span><span><i style="background:#ef4444"></i>الميزانية</span><span>أول نقطة متقطعة = توقع الشهر الحالي</span></div>` : UI.empty(), { ic: 'trend', sub: 'آخر 6 أشهر', right: `<a class="btn btn-sm" href="#/forecast">التفاصيل</a>` })}
+      ${UI.card('اتجاه صرف الوقود والتنبؤ', E.monthlySeries(db).length > 2 ? Charts.line({ points: pts, budget: App.isStaff() ? db.settings.monthlyBudget : 0, fmt: Charts.short, tipFmt: p => `${p.label}: ${money(p.value)}${p.forecast ? ' (توقع)' : ''}` }) + `<div class="legend"><span><i style="background:#4f9d94"></i>الفعلي</span><span><i style="background:#4f9d94;opacity:.4"></i>توقع الشهر القادم (انحدار خطي)</span><span><i style="background:#d4675a"></i>الميزانية</span><span>أول نقطة متقطعة = توقع الشهر الحالي</span></div>` : UI.empty(), { ic: 'trend', sub: 'آخر 6 أشهر', right: `<a class="btn btn-sm" href="#/forecast">التفاصيل</a>` })}
       ${UI.card('توزيع الكلفة بالمركبات', byV.length ? Charts.donut({ items: byV.map(r => ({ label: r.vehicle.plate.replace('بغداد ', ''), value: r.cost, tipVal: money(r.cost) })), center: [num(cur.cost / 1000) + 'K', 'د.ع هذا الشهر'] }) : UI.empty(), { ic: 'fuel' })}
     </div>
     <div class="row r-1-1">
@@ -48,7 +55,7 @@ Pages.dashboard = () => {
     </div>
     <div class="row r-1-1">
       ${UI.card('تنبيهات ذكية', alerts.length ? alerts.slice(0, 6).map(a => `<a class="alert ${a.sev}" href="${a.link}" style="display:flex"><div class="ai ${a.sev === 'high' ? 'g-rose' : a.sev === 'medium' ? 'g-amber' : 'g-blue'}">${icon(a.ic, 18)}</div><div><b>${esc(a.title)}</b><span>${esc(a.text)}</span></div></a>`).join('') : UI.empty('لا توجد تنبيهات 🎉'), { ic: 'bell' })}
-      ${UI.card('أفضل السائقين (30 يوم)', lb.length ? lb.map((d, i) => `<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div class="score-ring" style="--p:${d.score};--c:${d.score >= 80 ? 'var(--ok)' : d.score >= 60 ? 'var(--warn)' : 'var(--danger)'};width:58px;height:58px"><b style="width:44px;height:44px;font-size:15px">${d.score}</b></div><div style="flex:1"><b>${['🥇', '🥈', '🥉', ''][i]} ${esc(d.user.name)}</b><div style="color:var(--muted);font-size:12.5px">${d.trips} رحلة · ${num(d.km)} كم · هدر ${num(d.wasteKm)} كم</div></div></div>`).join('') : UI.empty(), { ic: 'users' })}
+      ${UI.card('أفضل السائقين (30 يوم)', lb.length ? lb.map((d, i) => `<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${UI.ring(d.score, { size: 58 })}<div style="flex:1"><b>${['🥇', '🥈', '🥉', ''][i]} ${esc(d.user.name)}</b><div style="color:var(--muted);font-size:12.5px">${d.trips} رحلة · ${num(d.km)} كم · هدر ${num(d.wasteKm)} كم</div></div></div>`).join('') : UI.empty(), { ic: 'users' })}
     </div>
   </div>`;
   return { title: 'لوحة التحكم', html };
@@ -200,7 +207,7 @@ Pages.calculator = () => {
       <div class="field"><label>وقت الانطلاق (يحدد ازدحام بغداد تلقائياً)</label><input id="cdt" type="datetime-local" value="${loc}"></div>
       <div class="field"><label>وزن الحمولة: <b id="cldv"></b></label><input id="cld" type="range" min="0" step="50"></div>
       <div class="grid2"><div class="field"><label>الازدحام</label><select id="ctr"><option value="auto">تلقائي (وقت الانطلاق + مناطق بغداد)</option><option value="0.15">انسيابي</option><option value="0.4">متوسط</option><option value="0.65">مزدحم</option><option value="0.9">خانق</option></select></div><div class="field"><label>سعر اللتر (يحدده المدير)</label><input id="cpr" readonly style="opacity:.75;cursor:not-allowed"></div></div>
-      <div class="fridge-toggle" id="frow"><div style="display:flex;gap:12px;align-items:center"><span style="color:#2563eb">${icon('snow', 26)}</span><div><b>تشغيل البراد (وحدة التبريد)</b><div style="font-size:12.5px;color:var(--muted)">للحوم والألبان والمواد المبردة. إطفاؤه يوفر وقود</div></div></div><label class="switch"><input type="checkbox" id="cfr"><span></span></label></div>
+      <div class="fridge-toggle" id="frow"><div style="display:flex;gap:12px;align-items:center"><span style="color:#5b8bb5">${icon('snow', 26)}</span><div><b>تشغيل البراد (وحدة التبريد)</b><div style="font-size:12.5px;color:var(--muted)">للحوم والألبان والمواد المبردة. إطفاؤه يوفر وقود</div></div></div><label class="switch"><input type="checkbox" id="cfr"><span></span></label></div>
     </div>
     <div class="stack" id="cres"><div class="card">${UI.empty('جاري حساب المسافة على الطرق…')}</div></div></div>`;
   const mount = () => {
@@ -217,7 +224,7 @@ Pages.calculator = () => {
       if (!road) return; const v = V(), r = R(), stops = orderedStops(r, st);
       if (g('#kmov')) g('#ckm').readOnly = !g('#kmov').checked, g('#ckm').style.cursor = g('#kmov').checked ? '' : 'not-allowed', g('#ckm').style.opacity = g('#kmov').checked ? 1 : .75;
       const km = +g('#ckm').value || 0, loadKg = +g('#cld').value || 0, fridgeOn = g('#cfr').checked, depart = new Date(g('#cdt').value || Date.now());
-      g('#cldv').textContent = `${num(loadKg)} كغم (${num(loadKg / v.maxLoadKg * 100)}% من الحمولة القصوى)`;
+      g('#cldv').textContent = `${num(loadKg)} كغم من أصل ${num(v.maxLoadKg)}`;
       const cong = E.congestion(st.depot, stops, st), manual = g('#ctr').value !== 'auto' ? +g('#ctr').value : null;
       const plan = fo => { const p = { km, stops: stops.length, loadKg, fridgeOn: fo, depart, congShare: cong.share }; if (manual != null) { const ex = E.expectedFuel(v, { km, stops: stops.length, loadKg, fridgeOn: fo, trafficLevel: manual }, st); return { level: manual, ex, hours: ex.hours }; } return E.planTrip(v, p, st); };
       const pl = plan(fridgeOn), r0 = pl.ex, price = E.priceOf(v, st), cost = r0.total * price, alw = E.allowance(r0.total, price, st);
@@ -225,16 +232,16 @@ Pages.calculator = () => {
       const lighter = E.expectedFuel(v, { km, stops: stops.length, loadKg: loadKg * 0.8, fridgeOn, trafficLevel: pl.level }, st);
       const best = [5.5, 6.5, 7.5, 9.5, 10.5, 13, 15, 17.5, 19.5, 21].map(h => { const d = new Date(depart); d.setHours(Math.floor(h), (h % 1) * 60, 0, 0); const q = E.planTrip(v, { km, stops: stops.length, loadKg, fridgeOn, depart: d, congShare: cong.share }, st); return { h, l: q.ex.total, lvl: q.level, hrs: q.hours }; });
       const bmin = Math.min(...best.map(b => b.l)), bmax = Math.max(...best.map(b => b.l));
-      const parts = [['الاستهلاك الأساسي', r0.base, '#5eead4'], ['أثر الحمولة', r0.load, '#fcd34d'], ['الازدحام والوقوف بالمحرك', r0.traffic, '#fb923c'], ['التوقفات', r0.stops, '#a78bfa'], ['تشغيل البراد', r0.fridge, '#7dd3fc']];
+      const parts = [['الاستهلاك الأساسي', r0.base, '#8fcfc4'], ['أثر الحمولة', r0.load, '#e5c47a'], ['الازدحام والوقوف بالمحرك', r0.traffic, '#d9935a'], ['التوقفات', r0.stops, '#a99dcb'], ['تشغيل البراد', r0.fridge, '#9cc3da']];
       const mx = Math.max(...parts.map(x => x[1]), 0.01), lvC = E.trafficColor(pl.level);
       g('#cres').innerHTML = `<div class="calc-result"><div style="opacity:.75;font-weight:600">الوقود المتوقع للرحلة</div><div class="calc-big">${num(r0.total, 1)} <small>لتر</small></div>
-        <div class="grid2" style="margin-top:16px"><div><div style="opacity:.7;font-size:13px">كلفة الوقود (${num(price)} د.ع/لتر)</div><div style="font-size:21px;font-weight:800">${money(cost)}</div></div><div><div style="opacity:.7;font-size:13px">المخصص المقترح للسائق (+${num(st.safetyMargin * 100)}% هامش)</div><div style="font-size:21px;font-weight:800;color:#fcd34d">${money(alw)}</div></div></div>
+        <div class="grid2" style="margin-top:16px"><div><div style="opacity:.7;font-size:13px">كلفة الوقود (${num(price)} د.ع/لتر)</div><div style="font-size:21px;font-weight:800">${money(cost)}</div></div><div><div style="opacity:.7;font-size:13px">المخصص المقترح للسائق (+${num(st.safetyMargin * 100)}% هامش)</div><div style="font-size:21px;font-weight:800;color:#e5c47a">${money(alw)}</div></div></div>
         <div class="break">${parts.map(x => `<div class="break-row"><span>${x[0]}</span><div class="bar"><i style="width:${x[1] / mx * 100}%;background:${x[2]}"></i></div><b>${num(x[1], 1)} ل</b></div>`).join('')}</div>
         <div style="margin-top:14px;opacity:.8;font-size:13px">المعدل: <b>${num(r0.l100, 1)}</b> ل/100كم · مدة الرحلة: <b>${num(pl.hours, 1)}</b> ساعة · متوسط السرعة: <b>${num(r0.speed)}</b> كم/س</div></div>
         ${UI.card('🚦 ازدحام بغداد', `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">${UI.badge('مستوى الازدحام: ' + E.trafficLabel(pl.level) + ' (' + num(pl.level * 100) + '%)', lvC, 'activity')}${UI.badge('مناطق مزدحمة: ' + num(cong.km) + ' كم (' + num(cong.share * 100) + '% من المسار)', cong.share > .25 ? 'b-warn' : 'b-info', 'pin')}</div>
           ${cong.names.length ? `<div style="font-size:13px;color:var(--muted);margin-bottom:10px">يمر الخط بـ: ${cong.names.map(esc).join('، ')}</div>` : ''}
           <div style="font-weight:700;font-size:13px;margin-bottom:6px">الوقود حسب وقت الانطلاق (أفضل وقت: <span style="color:var(--ok)">${pad2(Math.floor(best.find(b => b.l === bmin).h))}:${pad2((best.find(b => b.l === bmin).h % 1) * 60)}</span>)</div>
-          ${Charts.bars({ items: best.map(b => ({ label: pad2(Math.floor(b.h)) + ':' + pad2((b.h % 1) * 60), value: b.l, color: b.l === bmin ? '#10b981' : b.l === bmax ? '#ef4444' : '#14b8a6', tip: `${pad2(Math.floor(b.h))}:${pad2((b.h % 1) * 60)} — ${num(b.l, 1)} لتر · ازدحام ${E.trafficLabel(b.lvl)} · ${num(b.hrs, 1)} ساعة` })), w: 560, h: 200, fmt: x => num(x) })}`, {})}
+          ${Charts.bars({ items: best.map(b => ({ label: pad2(Math.floor(b.h)) + ':' + pad2((b.h % 1) * 60), value: b.l, color: b.l === bmin ? '#5fa77e' : b.l === bmax ? '#d4675a' : '#4f9d94', tip: `${pad2(Math.floor(b.h))}:${pad2((b.h % 1) * 60)} — ${num(b.l, 1)} لتر · ازدحام ${E.trafficLabel(b.lvl)} · ${num(b.hrs, 1)} ساعة` })), w: 560, h: 200, fmt: x => num(x) })}`, {})}
         ${UI.card('💡 توصيات ذكية', `<ul style="padding-right:20px;line-height:2">
           ${v.hasFridge ? `<li>${fridgeOn ? `البراد شغّال ويضيف <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}). إذا الحمولة غير مبردة أطفئه.` : `البراد مطفأ — وفّرت <b>${num(on.total - off.total, 1)}</b> لتر (≈ ${money((on.total - off.total) * price)}) مقارنة بتشغيله.`}</li>` : '<li>هذه المركبة بدون براد.</li>'}
           <li>الانطلاق بأفضل وقت يوفر <b>${num(r0.total - bmin, 1)}</b> لتر (≈ ${money((r0.total - bmin) * price)}) مقارنة بوقتك الحالي.</li>

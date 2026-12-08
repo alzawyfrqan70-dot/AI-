@@ -12,7 +12,7 @@ const Maps = {
     base['خريطة الشوارع'].addTo(map);
     const overlays = {};
     if (hot) {
-      const g = L.layerGroup(); Engine.HOTSPOTS.forEach(h => L.circle([h.lat, h.lng], { radius: h.r * 1000, color: '#ef4444', weight: 1, fillColor: '#ef4444', fillOpacity: .1 }).bindTooltip(`🚦 ${h.n} — منطقة ازدحام`).addTo(g));
+      const g = L.layerGroup(); Engine.HOTSPOTS.forEach(h => L.circle([h.lat, h.lng], { radius: h.r * 1000, color: '#d4675a', weight: 1, fillColor: '#d4675a', fillOpacity: .1 }).bindTooltip(`🚦 ${h.n} — منطقة ازدحام`).addTo(g));
       overlays['🚦 مناطق ازدحام بغداد'] = g; g.addTo(map);
     }
     map.fg = overlays; map.ctrl = L.control.layers(base, overlays, { position: 'topleft', collapsed: true }).addTo(map);
@@ -24,7 +24,7 @@ const Maps = {
   evtIcon: (type, sev) => L.divIcon({ className: '', html: `<div class="evt-pin ${sev}">${icon((Engine.EVT[type] || { ic: 'alert' }).ic, 14)}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
   drawRoute(map, depot, stops, { geometry, editable = false, onDrag, light = false, fit = true } = {}) {
     const layers = [], pts = [[depot.lat, depot.lng], ...stops.map(s => [s.lat, s.lng]), [depot.lat, depot.lng]], line = geometry && geometry.length > 2 ? geometry : pts;
-    layers.push(L.polyline(line, { color: '#0ea5a4', weight: light ? 3 : 5, opacity: light ? .4 : .9, dashArray: geometry ? null : '8 8' }).addTo(map));
+    layers.push(L.polyline(line, { color: '#3d8f86', weight: light ? 3 : 5, opacity: light ? .4 : .9, dashArray: geometry ? null : '8 8' }).addTo(map));
     if (light) return layers;
     layers.push(L.marker([depot.lat, depot.lng], { icon: Maps.stopIcon('★', 'depot') }).bindPopup(`<b>${esc(depot.name)}</b>`).addTo(map));
     stops.forEach((s, i) => {
@@ -63,7 +63,7 @@ Pages.trips = () => {
       <div><h3>${esc(t.routeName)}</h3><div class="sub">${esc(v.plate || '—')} · ${esc(uName(t.driverId))}</div></div><div class="right">${t.fridgeOn ? UI.badge('براد', 'b-info', 'snow') : ''}${stB}</div></div>
       <div class="pill-row" style="margin-bottom:12px">${UI.badge('ازدحام: ' + E.trafficLabel(lvl), E.trafficColor(lvl), 'activity')}${t.congKm ? UI.badge(`${t.congKm} كم بمناطق مزدحمة`, 'b-mute', 'pin') : ''}${UI.badge(src[0], src[1])}${unv ? UI.badge(`${unv} تسليم غير موثق`, 'b-danger', 'alert') : ''}</div>
       <div class="meter"><span>تقدم التوزيع</span><span>${t.status === 'done' ? `${total} / ${total}` : `${done} / ${total}`} نقطة</span></div><div class="bar" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>
-      <div class="grid2" style="margin-bottom:12px"><div class="tag">المخطط (طرق): ${num(t.plannedKm)} كم</div><div class="tag" style="${dev > 10 ? 'background:rgba(239,68,68,.14);color:var(--danger)' : ''}">الفعلي (GPS): ${num(t.actualKm)} كم ${t.status === 'done' && t.plannedKm ? `<span dir="ltr">(${dev >= 0 ? '+' : ''}${num(dev)}%)</span>` : ''}</div><div class="tag">المخصص: ${money(t.allowance)}</div><div class="tag">المصروف: ${t.actualL ? money(cost) : '—'}</div></div>
+      <div class="grid2" style="margin-bottom:12px"><div class="tag">المخطط (طرق): ${num(t.plannedKm)} كم</div><div class="tag" style="${dev > 10 ? 'background:rgba(212,103,90,.14);color:var(--danger)' : ''}">الفعلي (GPS): ${num(t.actualKm)} كم ${t.status === 'done' && t.plannedKm ? `<span dir="ltr">(${dev >= 0 ? '+' : ''}${num(dev)}%)</span>` : ''}</div><div class="tag">المخصص: ${money(t.allowance)}</div><div class="tag">المصروف: ${t.actualL ? money(cost) : '—'}</div></div>
       ${t.stops.length ? `<div style="max-height:${t.status === 'active' ? 280 : 130}px;overflow:auto;margin-bottom:12px">${t.stops.map((s, i) => { const d = E.haversine(pos, s) * 1000, near = d <= st.monitor.geofenceM;
         return `<div class="stop-item ${s.done ? 'done' : ''}"><div class="num">${i + 1}</div><div class="nm">${esc(s.name)}${s.done && s.verified === false ? ' <span class="badge b-danger" style="padding:1px 8px">غير موثق</span>' : s.done && s.distM != null ? ` <small style="color:var(--muted)">✓ ${s.distM} م</small>` : ''}</div>${t.status === 'active' && !s.done ? `<span class="badge ${near ? 'b-ok' : 'b-mute'}" title="بُعد المركبة عن الزبون">${near ? 'قريب' : num(d / 1000, 1) + ' كم'}</span><button class="btn btn-sm btn-primary" data-stop="${i}">${icon('check', 14)} تم التسليم</button>` : s.done ? `<small style="color:var(--muted)">${s.doneAt ? new Date(s.doneAt).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' }) : ''}</small>` : ''}</div>`; }).join('')}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap">${t.status === 'planned' ? `<button class="btn btn-sm btn-primary" data-act="start">${icon('play', 14)} بدء الرحلة</button>` : ''}${t.status === 'active' ? `<button class="btn btn-sm btn-accent" data-act="finish">${icon('check', 14)} إنهاء وتسوية</button>` : ''}${t.stops.length ? `<button class="btn btn-sm" data-act="map">${icon('map', 14)} الخريطة</button>` : ''}${App.isStaff() && t.status !== 'done' ? `<button class="btn btn-sm btn-danger" data-act="del">${icon('trash', 14)}</button>` : ''}</div></div>`;
@@ -181,7 +181,7 @@ Pages.routes = () => {
       const o = E.optimizeRoute(st.depot, route.stops, st), v = vById(route.vehicleId) || db.vehicles[0];
       const [b, a] = await Promise.all([Geo.route([st.depot, ...route.stops, st.depot], st), Geo.route([st.depot, ...o.order, st.depot], st)]);
       const bk = b.km, ak = Math.min(a.km, bk), saved = bk - ak, ex = k => E.expectedFuel(v, { km: k, loadKg: v.maxLoadKg * 0.6, fridgeOn: false, stops: route.stops.length, trafficLevel: .45 }, st).total, ls = ex(bk) - ex(ak), pr = E.priceOf(v, st);
-      const m = UI.modal({ title: '🧭 نتيجة تحسين المسار', body: `<div class="grid2"><div class="card" style="background:var(--card2)"><div class="sub" style="color:var(--muted)">الترتيب الحالي</div><div class="calc-big" style="font-size:30px">${num(bk, 1)} <small>كم</small></div></div><div class="card" style="background:rgba(16,185,129,.08)"><div class="sub" style="color:var(--muted)">الترتيب الأمثل</div><div class="calc-big" style="font-size:30px;color:var(--ok)">${num(ak, 1)} <small>كم</small></div></div></div>
+      const m = UI.modal({ title: '🧭 نتيجة تحسين المسار', body: `<div class="grid2"><div class="card" style="background:var(--card2)"><div class="sub" style="color:var(--muted)">الترتيب الحالي</div><div class="calc-big" style="font-size:30px">${num(bk, 1)} <small>كم</small></div></div><div class="card" style="background:rgba(95,167,126,.08)"><div class="sub" style="color:var(--muted)">الترتيب الأمثل</div><div class="calc-big" style="font-size:30px;color:var(--ok)">${num(ak, 1)} <small>كم</small></div></div></div>
         <div class="alert" style="margin-top:14px"><div class="ai g-green">${icon('leaf', 18)}</div><div><b>${saved > 0.05 ? `توفير ${num(saved, 1)} كم (${num(saved / bk * 100)}%) لكل رحلة` : 'الترتيب الحالي جيد أصلاً'}</b><span>≈ ${num(ls, 1)} لتر ≈ ${money(ls * pr)} للرحلة، وحوالي ${money(ls * pr * 26)} شهرياً (26 يوم عمل) — بسعر ${num(pr)} د.ع/لتر</span></div></div>
         <ol style="padding-right:22px;margin-top:10px;line-height:2">${o.order.map(s => `<li>${esc(s.name)}</li>`).join('')}</ol><p style="color:var(--muted);font-size:12.5px">الترتيب بخوارزمية أقرب جار + 2-opt، والمسافات المعروضة من شبكة الطرق الفعلية ${a.approx || b.approx ? '(تقدير لعدم توفر الإنترنت)' : ''}.</p>`,
         footer: `<button class="btn btn-primary" id="apply" ${saved > 0.05 ? '' : 'disabled'}>${icon('check', 17)} تطبيق الترتيب الأمثل</button><button class="btn" data-c>إغلاق</button>` });
@@ -211,12 +211,12 @@ Pages.gps = () => {
     ${UI.card('أحداث المراقبة المباشرة', '<div id="feed"></div>', { ic: 'eye', sub: 'مخالفات تُرصد تلقائياً' })}</div>
     <div class="card"><div class="card-h"><h3>المركبات</h3><span class="sub" id="gcount"></span></div><div class="veh-list" id="gl"></div></div></div>`;
   const mount = () => {
-    const map = Maps.make($('#gmap'), [st.depot.lat, st.depot.lng], 11), colors = ['#0ea5a4', '#6366f1', '#f59e0b', '#ef4444', '#38bdf8', '#a855f7'], mon = st.monitor;
+    const map = Maps.make($('#gmap'), [st.depot.lat, st.depot.lng], 11), colors = ['#3d8f86', '#7c84c0', '#d9a441', '#d4675a', '#7fb0cc', '#a487c4'], mon = st.monitor;
     const veh = db.vehicles.map((v, i) => ({ v, i, color: colors[i % colors.length], mk: null, trail: null, plan: null, geomRef: null }));
     let sel = null, evLayer = null;
     const state = x => Sim.state(x.v.id), pos = x => Sim.position(x.v.id);
     if (map) {
-      L.circle([st.depot.lat, st.depot.lng], { radius: 350, color: '#f59e0b', fillOpacity: .08, weight: 2, dashArray: '5 5' }).addTo(map).bindPopup('نطاق المستودع (Geofence)');
+      L.circle([st.depot.lat, st.depot.lng], { radius: 350, color: '#d9a441', fillOpacity: .08, weight: 2, dashArray: '5 5' }).addTo(map).bindPopup('نطاق المستودع (Geofence)');
       L.marker([st.depot.lat, st.depot.lng], { icon: Maps.stopIcon('★', 'depot') }).addTo(map).bindPopup(`<b>${esc(st.depot.name)}</b>`);
       veh.forEach(x => { const p = pos(x); x.mk = L.marker([p.lat, p.lng], { icon: Maps.vehIcon(x.i + 1, '#64748b'), zIndexOffset: 400 }).addTo(map).bindPopup(`<b>${esc(x.v.plate)}</b><br>${esc(uName(x.v.driverId))}`); x.trail = L.polyline([], { color: x.color, weight: 4, opacity: .95 }).addTo(map); });
       evLayer = L.layerGroup().addTo(map);
@@ -234,7 +234,7 @@ Pages.gps = () => {
     };
     const update = () => {
       veh.forEach(x => { const s = state(x), p = pos(x); if (!map || !x.mk) return;
-        x.mk.setLatLng([p.lat, p.lng]); const stt = status(x)[1]; x.mk.setIcon(Maps.vehIcon(x.i + 1, !s ? '#64748b' : stt === 'b-danger' ? '#ef4444' : x.color, stt === 'b-danger'));
+        x.mk.setLatLng([p.lat, p.lng]); const stt = status(x)[1]; x.mk.setIcon(Maps.vehIcon(x.i + 1, !s ? '#64748b' : stt === 'b-danger' ? '#d4675a' : x.color, stt === 'b-danger'));
         if (s) { x.trail.setLatLngs(s.trail); if (s.geom !== x.geomRef) { x.geomRef = s.geom; if (x.plan) map.removeLayer(x.plan); x.plan = L.polyline(s.geom, { color: x.color, weight: 3, opacity: .35, dashArray: s.approx ? '6 6' : null }); if ($('#tPlan').checked) x.plan.addTo(map); } } else { x.trail.setLatLngs([]); if (x.plan) { map.removeLayer(x.plan); x.plan = null; x.geomRef = null; } } });
       if (!document.querySelector('#gl .veh-item:hover')) list();
     };
@@ -252,7 +252,7 @@ Pages.gps = () => {
       if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; $('#me').innerHTML = `${icon('pin', 15)} تتبّع جهازي (GPS حقيقي)`; return; }
       $('#me').innerHTML = `${icon('x', 15)} إيقاف التتبع`; const pts = [];
       watch = navigator.geolocation.watchPosition(p => { const ll = [p.coords.latitude, p.coords.longitude]; pts.push(ll); if (!map) return;
-        if (!me) { me = L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map).bindPopup('موقعك الحالي'); trail = L.polyline(pts, { color: '#2563eb', weight: 4 }).addTo(map); map.flyTo(ll, 15); } else { me.setLatLng(ll); trail.setLatLngs(pts); }
+        if (!me) { me = L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: '#5b8bb5', fillOpacity: 1 }).addTo(map).bindPopup('موقعك الحالي'); trail = L.polyline(pts, { color: '#5b8bb5', weight: 4 }).addTo(map); map.flyTo(ll, 15); } else { me.setLatLng(ll); trail.setLatLngs(pts); }
         UI.toast(`📍 موقعك: ${ll[0].toFixed(4)}, ${ll[1].toFixed(4)} (دقة ${Math.round(p.coords.accuracy)}م)`); }, err => UI.toast('تعذّر الحصول على الموقع: ' + err.message, 'err'), { enableHighAccuracy: true });
       App.onLeave(() => watch != null && navigator.geolocation.clearWatch(watch));
     };

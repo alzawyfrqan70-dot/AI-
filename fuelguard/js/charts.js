@@ -1,12 +1,12 @@
 /* رسوم بيانية SVG خفيفة بدون مكتبات */
 const Charts = (() => {
-  const PAL = ['#14b8a6', '#6366f1', '#f59e0b', '#ef4444', '#38bdf8', '#a855f7', '#22c55e', '#ec4899'];
+  const PAL = ['#4f9d94', '#7c84c0', '#d9a441', '#d4675a', '#7fb0cc', '#a487c4', '#6aa886', '#c97b9a'];
   let gid = 0;
   const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'K' : String(Math.round(n));
   function niceMax(v) { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
 
   /* خط + منطقة + توقع + ميزانية */
-  function line({ points, budget, w = 640, h = 280, color = '#14b8a6', fmt = short, tipFmt }) {
+  function line({ points, budget, w = 640, h = 280, color = '#4f9d94', fmt = short, tipFmt }) {
     const id = 'g' + (++gid), L = 54, R = 18, T = 18, B = 34, iw = w - L - R, ih = h - T - B;
     const all = points.flatMap(p => [p.value, p.hi || 0, p.lo || 0]).concat(budget ? [budget] : []);
     const max = niceMax(Math.max(...all) * 1.05), n = points.length;
@@ -16,7 +16,7 @@ const Charts = (() => {
     let svg = `<svg class="chart" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`;
     for (let i = 0; i <= 4; i++) { const v = max / 4 * i, y = Y(v); svg += `<line class="grid" x1="${L}" x2="${w - R}" y1="${y}" y2="${y}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${fmt(v)}</text>`; }
     points.forEach((p, i) => svg += `<text x="${X(i)}" y="${h - 10}" text-anchor="middle">${p.label}</text>`);
-    if (budget) svg += `<line x1="${L}" x2="${w - R}" y1="${Y(budget)}" y2="${Y(budget)}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${L + 8}" y="${Y(budget) - 6}" text-anchor="end" style="fill:#ef4444;font-weight:700">الميزانية</text>`;
+    if (budget) svg += `<line x1="${L}" x2="${w - R}" y1="${Y(budget)}" y2="${Y(budget)}" stroke="#d4675a" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${L + 8}" y="${Y(budget) - 6}" text-anchor="end" style="fill:#d4675a;font-weight:700">الميزانية</text>`;
     if (fc.length) {
       const seg = [points[hi], ...fc].filter(Boolean), idx = seg.map(p => points.indexOf(p));
       const up = seg.map((p, k) => `${X(idx[k])},${Y(p.hi ?? p.value)}`), lo = seg.map((p, k) => `${X(idx[k])},${Y(p.lo ?? p.value)}`).reverse();
@@ -35,7 +35,7 @@ const Charts = (() => {
   }
 
   /* أعمدة */
-  function bars({ items, w = 640, h = 260, fmt = short, color = '#14b8a6', line: ln }) {
+  function bars({ items, w = 640, h = 260, fmt = short, color = '#4f9d94', line: ln }) {
     const L = 50, R = 12, T = 14, B = 36, iw = w - L - R, ih = h - T - B, n = items.length;
     const max = niceMax(Math.max(...items.map(i => i.value), ...(ln ? [ln] : [0])) * 1.05), bw = Math.min(46, iw / n * 0.58), step = iw / n;
     let svg = `<svg class="chart" viewBox="0 0 ${w} ${h}">`;
@@ -45,7 +45,7 @@ const Charts = (() => {
       svg += `<rect class="bar-r" data-tip="${it.tip || it.label + ': ' + fmt(it.value)}" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="7" fill="${it.color || color}"><animate attributeName="height" from="0" to="${bh}" dur=".7s" fill="freeze"/><animate attributeName="y" from="${T + ih}" to="${y}" dur=".7s" fill="freeze"/></rect>`;
       svg += `<text x="${x + bw / 2}" y="${h - 14}" text-anchor="middle">${it.label}</text>`;
     });
-    if (ln) { const y = T + ih - ln / max * ih; svg += `<line x1="${L}" x2="${w - R}" y1="${y}" y2="${y}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="6 5"/>`; }
+    if (ln) { const y = T + ih - ln / max * ih; svg += `<line x1="${L}" x2="${w - R}" y1="${y}" y2="${y}" stroke="#d4675a" stroke-width="1.5" stroke-dasharray="6 5"/>`; }
     return svg + '</svg>';
   }
 
@@ -68,7 +68,7 @@ const Charts = (() => {
     return items.map(i => `<div style="margin-bottom:13px"><div class="meter"><span>${i.label}</span><span>${i.text ?? fmt(i.value)}</span></div><div class="bar ${i.cls || ''}"><i style="width:${i.value / max * 100}%;${i.color ? 'background:' + i.color : ''}"></i></div></div>`).join('');
   }
 
-  function spark(vals, color = '#14b8a6', w = 110, h = 34) {
+  function spark(vals, color = '#4f9d94', w = 110, h = 34) {
     if (vals.length < 2) return '';
     const max = Math.max(...vals), min = Math.min(...vals), rg = max - min || 1;
     const pts = vals.map((v, i) => `${i * w / (vals.length - 1)},${h - 4 - (v - min) / rg * (h - 8)}`).join(' ');
