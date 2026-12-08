@@ -1,4 +1,4 @@
-/* ============ شكد لتر — نظام إدارة ومراقبة الوقود ============ */
+/* ============ كم لتر — نظام إدارة ومراقبة الوقود ============ */
 :root{
   --bg:#f5f3ee; --bg2:#ebe8e0; --card:#fdfcf9; --card2:#f6f4ee; --text:#27323a; --muted:#6f7a82;
   --border:#e6e1d6; --primary:#3d8f86; --primary2:#2f766f; --accent:#d9a441; --danger:#d4675a;
@@ -323,3 +323,5 @@ html[dir=rtl] .city,.city{animation-direction:normal}
 [data-theme="dark"] .hello.warn{background:linear-gradient(135deg,#352f20,#2f2824);border-color:#4a402b}
 .more{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px}
 .more summary{cursor:pointer;font-weight:700;color:var(--primary2);display:flex;gap:8px;align-items:center}
+
+.brand .logo{background:none!important;box-shadow:none!important;width:54px;height:54px;border-radius:0}.brand .logo svg{filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}

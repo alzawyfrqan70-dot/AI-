@@ -49,3 +49,5 @@ const ICONS = {
 function icon(name, size = 20, extra = '') {
   return `<svg class="icon ${extra}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 }
+
+const LOGO = (n = 44) => `<svg viewBox="0 0 64 64" width="${n}" height="${n}"><defs><linearGradient id="lgo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6bb8ad"/><stop offset="1" stop-color="#2f766f"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lgo)"/><path d="M32 9C32 9 15 28 15 40a17 17 0 0 0 34 0C49 28 32 9 32 9z" fill="#fdfcf9"/><path d="M25 51c-1-8 13-7 11-14s-9-5-4-13" fill="none" stroke="#2f766f" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="0.1 7.5"/><circle cx="32" cy="24" r="4.2" fill="#d9a441"/><circle cx="32" cy="24" r="1.5" fill="#fdfcf9"/></svg>`;
