@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مراجعة فاينل VB.NET</title>
+<meta name="claude:search" content="دليل مراجعة باللغة العربية لمادة برمجة الأحداث VB.NET قبل الامتحان النهائي. يلخص النظري والأدوات والأكواد على نمط أسئلة الأستاذ، مع أسئلة تدريبية تفاعلية (صح وخطأ واختيارات) وأسئلة مقالية بإجابات نموذجية مخفية. صفحة طويلة بأقسام وروابط تنقل، وكتل كود بزر نسخ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14111c);--ink:light-dark(#1b1726,#ece8f5);--mut:light-dark(#5b566a,#a9a3b8);
+--pr:light-dark(#4b2a7b,#b79cf0);--band:light-dark(#4b2a7b,#2a1a47);--soft:light-dark(#f1ecf8,#1f1830);
+--ac:light-dark(#0a8f7a,#3fd1b5);--bad:light-dark(#c0392b,#ff7a6b);--line:light-dark(#ddd6ea,#352c4a);
+--code:light-dark(#f7f5fb,#0e0b15)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+main{max-width:1000px;margin:auto;padding:0 18px 60px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:0 0 8px}
+h2{font-size:28px;line-height:1.25;color:var(--pr);margin:56px 0 10px;padding-top:12px;border-top:3px solid var(--pr)}
+h3{font-size:20px;margin:28px 0 6px}
+p{margin:6px 0 12px}
+header{background:var(--band);color:#fff;padding:34px 18px 30px}
+header .in{max-width:1000px;margin:auto}
+header p{color:#e3d9f5;max-width:62ch}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.q{background:rgba(255,255,255,.1);border-radius:10px;padding:14px}
+.q b{display:block;font-size:19px}.q small{color:#d9ccf2;font-size:14px}
+.bar{height:8px;background:rgba(255,255,255,.18);border-radius:4px;margin:8px 0}
+.bar i{display:block;height:100%;background:#3fd1b5;border-radius:4px}
+nav.scroll{display:flex;gap:6px;padding:10px 18px;background:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{flex:none;color:var(--pr);text-decoration:none;padding:6px 12px;border-radius:20px;font-weight:600;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+pre{direction:ltr;text-align:left;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:14px/1.6 "JetBrains Mono",monospace;margin:8px 0 4px}
+code{font-family:"JetBrains Mono",monospace;font-size:.9em;direction:ltr;unicode-bidi:embed;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+.cp{display:block;margin-inline-start:auto;font:600 13px inherit;font-family:inherit;color:var(--pr);background:none;border:0;cursor:pointer;padding:4px 2px;min-height:32px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:start;vertical-align:top}
+th{background:var(--soft)}
+td[dir=ltr]{text-align:left}
+.tip{border-inline-start:4px solid var(--ac);background:var(--soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+.warn{border-inline-start:4px solid var(--bad);background:var(--soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:10px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:600;min-height:32px;padding-top:4px}
+details[open] summary{color:var(--ac)}
+ol,ul{padding-inline-start:22px}li{margin:3px 0}
+.quiz .it{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.quiz .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.quiz button{font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.quiz button:focus-visible,.cp:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.quiz button.ok{background:var(--ac);color:#fff;border-color:var(--ac)}
+.quiz button.no{background:var(--bad);color:#fff;border-color:var(--bad)}
+.quiz .ex{display:none;margin-top:8px;color:var(--mut);font-size:15px}
+.quiz .done .ex{display:block}
+.score{position:sticky;bottom:10px;background:var(--pr);color:#fff;border-radius:30px;padding:8px 18px;width:max-content;margin:16px auto 0;font-weight:700}
+#reset{font:inherit;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:44px;padding:6px 14px;cursor:pointer}
+.form{direction:ltr;display:grid;grid-template-columns:1.2fr 1fr;gap:10px;border:2px solid var(--ink);border-radius:6px;padding:28px 12px 12px;position:relative;max-width:420px;font:13px/1.4 sans-serif;margin:10px 0}
+.form::before{content:"Form1 — Shop";position:absolute;top:0;left:0;right:0;background:var(--pr);color:#fff;padding:3px 8px;font-size:12px}
+.form div{border:1px solid var(--mut);border-radius:3px;padding:6px;min-height:34px}
+.form .lb{grid-row:span 3;min-height:130px}
+.form .pb{min-height:80px;display:grid;place-items:center;background:var(--soft)}
+.form .bt{text-align:center;background:var(--soft)}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>مراجعة فاينل VB.NET</h1>
+<p>ملخص مادة البرمجة المرئية (م.م كفاح إسماعيل صحن – المرحلة الثالثة) مبني على الملازم ودفترك وأسئلة الميد والفاينل السابقة. الأستاذ يكرر نفس الشكل: أربع أسئلة، وفي أغلبها تختار. ركّز على هذا التوزيع:</p>
+<div class="map">
+<div class="q"><b>س1 – اختر واحد (10)</b><div class="bar"><i style="width:50%"></i></div><small>خوارزمية + مخطط انسيابي، أو مقارنة (While و For / إجرائي و OOP / Sub و Property)</small></div>
+<div class="q"><b>س2 – أكواد قصيرة (10)</b><div class="bar"><i style="width:50%"></i></div><small>سطر أو سطرين لكل أداة: إضافة للـ ListBox، صورة، رسالة، Timer، الوقت…</small></div>
+<div class="q"><b>س3 – صح وخطأ وصحّح (10)</b><div class="bar"><i style="width:50%"></i></div><small>SDLC، خصائص الخوارزمية، إجرائي و OOP، Timer، ImageList</small></div>
+<div class="q"><b>س4 – افترض مشكلة وحلها (20)</b><div class="bar"><i style="width:100%"></i></div><small>بأدوات يحددها (Button و ListBox و PictureBox): الفكرة + الكود + رسم الفورم</small></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="الأقسام">
+<a href="#theory">النظري</a><a href="#algo">الخوارزمية</a><a href="#oop">إجرائي و OOP</a><a href="#basics">الأساسيات</a><a href="#controls">الأدوات</a><a href="#loops">الشروط والتكرار</a><a href="#strings">النصوص والتاريخ</a><a href="#subs">Sub و Function و Class</a><a href="#q4">نموذج س4</a><a href="#quiz">اختبر نفسك</a><a href="#essay">أسئلة مقالية</a>
+</nav>
+
+<main>
+
+<h2 id="theory">1. النظري: SDLC</h2>
+<p><b>SDLC = Software Development Life Cycle</b>، أي دورة حياة تطوير البرمجيات. هي العملية التي تتبعها شركات البرمجيات لتصميم برنامج عالي الجودة وتطويره واختباره، بحيث يرضي الزبون ويُنجز ضمن الوقت والكلفة المحددة.</p>
+<table>
+<tr><th>المرحلة</th><th>شنو يصير بيها (بشكل مختصر)</th></tr>
+<tr><td>1. Planning &amp; Requirement Analysis</td><td>التخطيط وتحليل المتطلبات، وهي <b>أهم مرحلة وأساسها</b>. يقوم بها كبار الفريق مع الزبون، ويُدرس فيها الجدوى (اقتصادية وتشغيلية وتقنية) والمخاطر.</td></tr>
+<tr><td>2. Defining Requirements</td><td>توثيق المتطلبات والموافقة عليها في وثيقة <b>SRS</b> (Software Requirement Specification).</td></tr>
+<tr><td>3. Designing</td><td>تصميم معمارية المنتج اعتماداً على SRS، ويوثَّق في <b>DDS</b> (Design Document Specification).</td></tr>
+<tr><td>4. Building / Developing</td><td>كتابة الكود حسب DDS، بلغة مثل C++ أو Java أو VB.</td></tr>
+<tr><td>5. Testing</td><td>اكتشاف الأخطاء وإصلاحها وإعادة الاختبار حتى يصل البرنامج للجودة المطلوبة في SRS.</td></tr>
+<tr><td>6. Deployment &amp; Maintenance</td><td>إطلاق البرنامج في السوق (أحياناً على مراحل مع <b>UAT</b>، أي User Acceptance Testing)، ثم صيانته.</td></tr>
+</table>
+<div class="tip"><b>سؤال يحبه الأستاذ:</b> «الاختبار موجود فقط في مرحلة واحدة من SDLC» ← <b>خطأ</b>. في النماذج الحديثة الاختبار <b>جزء من كل المراحل</b>، ومرحلة Testing هي فقط المرحلة المخصصة للاختبار وحده. وجاء أيضاً بصيغة: «Any stage of SDLC has (Test) operation, why?»</div>
+
+<h2 id="algo">2. الخوارزمية والمخطط الانسيابي</h2>
+<p><b>Algorithm:</b> كلمة منسوبة إلى العالم الخوارزمي. هي <b>سلسلة خطوات مرتبة وواضحة لحل مشكلة معينة، تعطي نتيجة وتنتهي في وقت محدود</b>.</p>
+<h3>خصائص الخوارزمية الأربع (احفظها حرفياً)</h3>
+<table>
+<tr><th>الخاصية</th><th>المعنى</th></tr>
+<tr><td><b>Input</b></td><td>قد تحتاج مدخلات <b>وقد لا تحتاج</b> (may or may not). لذلك «ليس كل برنامج يجب أن يحتوي على مدخلات» عبارة صحيحة.</td></tr>
+<tr><td><b>Output</b></td><td>كل خوارزمية <b>يجب أن تعطي نتيجة واحدة على الأقل</b>. لذلك «كل برنامج يجب أن يحتوي على مخرجات» ← <b>صح</b>.</td></tr>
+<tr><td><b>Definiteness</b></td><td>كل خطوة واضحة وغير غامضة.</td></tr>
+<tr><td><b>Finiteness</b></td><td>الخوارزمية <b>تنتهي بعد عدد محدود من الخطوات</b>، وأي Loop يجب أن تكون له نهاية ← <b>صح</b>.</td></tr>
+</table>
+<p><b>هياكل التحكم الثلاثة:</b> Sequence (تسلسل من الأعلى للأسفل)، وBranching/Selection (شرط IF يكون True أو False)، وLoop/Repetition (تكرار مثل WHILE و FOR).</p>
+<p><b>مزايا الخوارزمية:</b> سهلة الفهم لأنها خطوة بخطوة، ولا تعتمد على لغة برمجة، وسهلة اكتشاف الأخطاء.</p>
+<p><b>Flowchart:</b> تمثيل رسومي لخطوات الحل. أول من صممه John Von Neumann سنة 1945. <b>مزاياه:</b> وسيلة ممتازة لتوصيل منطق البرنامج، ويسهل تحليل المشكلة، ويُعتبر مخطط بناء (blueprint) للبرنامج، ويسهّل الصيانة، ويسهل تحويله لأي لغة.</p>
+<table>
+<tr><th>الشكل</th><th>الاسم</th><th>الوظيفة</th></tr>
+<tr><td>⬭ بيضوي</td><td>Oval</td><td>Start / End</td></tr>
+<tr><td>▱ متوازي أضلاع</td><td>Parallelogram</td><td>إدخال / إخراج (Read / Print)</td></tr>
+<tr><td>▭ مستطيل</td><td>Rectangle</td><td>عمليات حسابية (Process)</td></tr>
+<tr><td>◇ معين</td><td>Diamond</td><td>قرار / شرط (True و False)</td></tr>
+<tr><td>→ أسهم</td><td>Flow line</td><td>اتجاه سير الخطوات</td></tr>
+<tr><td>○ دائرة</td><td>Connector</td><td>موصل صفحات</td></tr>
+</table>
+
+<h3>مثال الفاينل: أكبر رقم من ثلاثة أرقام</h3>
+<div class="two">
+<div>
+<pre><code>Step 1: Start
+Step 2: Read A, B, C
+Step 3: If A > B then go to Step 4
+        else go to Step 5
+Step 4: If A > C then print "A is the greatest"
+        else print "C is the greatest"
+        go to Step 6
+Step 5: If B > C then print "B is the greatest"
+        else print "C is the greatest"
+Step 6: Stop</code></pre>
+</div>
+<div>
+<svg viewBox="0 0 320 330" width="100%" role="img" aria-label="مخطط انسيابي لأكبر ثلاثة أرقام" style="max-width:340px;font:12px sans-serif" fill="none" stroke="currentColor">
+<ellipse cx="160" cy="18" rx="40" ry="14"/><text x="160" y="22" text-anchor="middle" fill="currentColor" stroke="none">Start</text>
+<line x1="160" y1="32" x2="160" y2="48"/>
+<polygon points="115,48 220,48 205,74 100,74"/><text x="160" y="65" text-anchor="middle" fill="currentColor" stroke="none">Read A,B,C</text>
+<line x1="160" y1="74" x2="160" y2="90"/>
+<polygon points="160,90 200,115 160,140 120,115"/><text x="160" y="119" text-anchor="middle" fill="currentColor" stroke="none">A&gt;B ?</text>
+<polyline points="120,115 75,115 75,150"/><text x="95" y="110" fill="currentColor" stroke="none">T</text>
+<polyline points="200,115 245,115 245,150"/><text x="218" y="110" fill="currentColor" stroke="none">F</text>
+<polygon points="75,150 110,172 75,194 40,172"/><text x="75" y="176" text-anchor="middle" fill="currentColor" stroke="none">A&gt;C ?</text>
+<polygon points="245,150 280,172 245,194 210,172"/><text x="245" y="176" text-anchor="middle" fill="currentColor" stroke="none">B&gt;C ?</text>
+<polyline points="40,172 25,172 25,220"/><polyline points="110,172 125,172 125,220"/>
+<polyline points="210,172 195,172 195,220"/><polyline points="280,172 295,172 295,220"/>
+<polygon points="5,220 55,220 45,244 -5,244" transform="translate(8 0)"/><text x="33" y="236" text-anchor="middle" fill="currentColor" stroke="none">Print A</text>
+<polygon points="100,220 150,220 140,244 90,244" transform="translate(8 0)"/><text x="128" y="236" text-anchor="middle" fill="currentColor" stroke="none">Print C</text>
+<polygon points="170,220 220,220 210,244 160,244" transform="translate(8 0)"/><text x="198" y="236" text-anchor="middle" fill="currentColor" stroke="none">Print B</text>
+<polygon points="270,220 320,220 310,244 260,244" transform="translate(-8 0)"/><text x="288" y="236" text-anchor="middle" fill="currentColor" stroke="none">Print C</text>
+<polyline points="30,244 30,270 290,270 290,244"/><line x1="128" y1="244" x2="128" y2="270"/><line x1="198" y1="244" x2="198" y2="270"/>
+<line x1="160" y1="270" x2="160" y2="290"/>
+<ellipse cx="160" cy="304" rx="40" ry="14"/><text x="160" y="308" text-anchor="middle" fill="currentColor" stroke="none">End</text>
+</svg>
+<p style="font-size:14px;color:var(--mut)">أشكال الفرع الأيسر لـ A&gt;C ?: اليسار T، اليمين F. ونفس الشيء لـ B&gt;C ?</p>
+</div>
+</div>
+<p>أمثلة أخرى من الملزمة لازم تعرف ترسمها: <b>مجموع رقمين</b> (Start ← Input A ← Input B ← SUM=A+B ← Display SUM ← Stop) و<b>أصغر رقمين</b> (IF NUM1 &lt; NUM2 print NUM1 ELSE print NUM2).</p>
+
+<h3>المعاملات (Operators)</h3>
+<table>
+<tr><th>حسابية</th><th>علائقية</th><th>منطقية</th></tr>
+<tr><td dir="ltr">+ − * / &nbsp; ^ (power) &nbsp; Mod (remainder)</td><td dir="ltr">&lt; &nbsp; &lt;= &nbsp; = &nbsp; &lt;&gt; (not equal) &nbsp; &gt; &nbsp; &gt;=</td><td dir="ltr">AND &nbsp; OR &nbsp; NOT</td></tr>
+</table>
+<p><b>البوابات المنطقية (من دفترك):</b> <b>AND</b> تعطي 1 فقط إذا الاثنين 1. <b>OR</b> تعطي 0 فقط إذا الاثنين 0. <b>NOT</b> تعكس القيمة. وNAND و NOR و XOR بوابات مشتقة من الأساسية.</p>
+<table style="max-width:420px"><tr><th>A</th><th>B</th><th>A AND B</th><th>A OR B</th></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td></tr></table>
+
+<h2 id="oop">3. البرمجة الإجرائية مقابل الكائنية (Visual / OOP)</h2>
+<p><b>OOP:</b> برمجة تستخدم <b>Classes</b> و<b>Objects</b> لتمثيل العالم الحقيقي. الكائنات تتبادل الرسائل. سهلة الصيانة والتعديل (بالوراثة)، وسهلة الفهم للمطورين الآخرين، وكفوءة لأنها تتخلص من الكائنات غير المستخدمة وتحرر الذاكرة.</p>
+<p><b>Procedural:</b> برمجة <b>من الأعلى للأسفل (Top-down)</b>، تقسّم المشكلة إلى مشاكل فرعية أصغر (functional decomposition). عيبها أن أي تعديل يتطلب تعديل كل الأسطر المرتبطة به.</p>
+<table>
+<tr><th>Procedural</th><th>OOP</th></tr>
+<tr><td>التركيز على الإجراء (كيف أنجز المهمة)</td><td>التركيز على الكائنات في الواجهة والأحداث التي تقع عليها</td></tr>
+<tr><td>البرنامج يُقسّم إلى Functions</td><td>البرنامج يُقسّم إلى Objects</td></tr>
+<tr><td>يفصل البيانات عن العمليات</td><td>البيانات والدوال مجموعة في وحدة واحدة هي Class (<b>Encapsulation</b>)</td></tr>
+<tr><td>بيانات Global مشتركة، لذلك <b>غير آمنة</b></td><td>البيانات مخفية ولا تصلها الدوال الخارجية، لذلك <b>أكثر أماناً</b></td></tr>
+<tr><td>Top-down</td><td>Bottom-up</td></tr>
+<tr><td>صعب إضافة بيانات ودوال جديدة</td><td>سهل الإضافة</td></tr>
+<tr><td>أي تغيير يؤثر على البرنامج كله، فيزيد التعقيد</td><td>التعديل لا يؤثر على باقي البرنامج، والتعقيد قابل للإدارة</td></tr>
+</table>
+<table style="max-width:420px"><tr><th>Procedural</th><th>OOP</th></tr>
+<tr><td>procedure</td><td>method</td></tr><tr><td>record</td><td>object</td></tr><tr><td>module</td><td>class</td></tr><tr><td>procedure call</td><td>message</td></tr></table>
+<p>من دفترك أيضاً (تشبيه الأستاذ): الإجرائي مثل الشريط (<b>Tape</b>، وصول تسلسلي Sequential Access، صيانته معقدة وتحديثه صعب)، والكائني مثل القرص (<b>CD optical</b>، وصول عشوائي Random Access، التحديث والصيانة سهلة).</p>
+<div class="tip">«البيانات في البرمجة الإجرائية أكثر أماناً من OOP» ← <b>خطأ</b>. الصحيح أن OOP أكثر أماناً لأن البيانات مخفية داخل الـ Class (Encapsulation).</div>
+<p><b>Encapsulation (من الكويز):</b> تجميع البيانات والدوال التي تعمل عليها داخل وحدة واحدة (Class)، وإخفاء البيانات عن الخارج، فلا يُوصل لها إلا عبر Property أو Method.</p>
+
+<h3>الكائن في VB: خصائص وطرق وأحداث</h3>
+<ul>
+<li><b>Properties:</b> تصف الكائن (Text و BackColor و Name و Font…). تُغيَّر بطريقتين: من <b>Properties Window</b> وقت التصميم، أو من <b>الكود</b> وقت التشغيل بالصيغة: <code>Object.Property = Value</code>، مثلاً <code>Button1.BackColor = Color.Red</code></li>
+<li><b>Methods:</b> تجعل الكائن ينفذ شيئاً، مثل <code>MessageBox.Show()</code> و <code>Form2.Show()</code> و <code>Me.Close()</code> و <code>Me.Hide()</code></li>
+<li><b>Events:</b> ما يحدث عندما يفعل المستخدم شيئاً، مثل Click و DoubleClick و Load و SelectedIndexChanged و Tick</li>
+</ul>
+<p><b>إنشاء مشروع:</b> Start ← All Programs ← Visual Studio 2012 ← File ← New Project ← Visual Basic ← Windows Forms Application ← Name ← Location ← OK. للكتابة في كود أي أداة: <b>دبل كلك عليها</b>.</p>
+<p><b>واجهة البرنامج (من دفترك):</b> Form هي اللوحة التي تُضاف عليها الأدوات، Toolbox صندوق الأدوات، Properties نافذة الخصائص، Solution Explorer يحتوي كل ملفات المشروع وفورماته.</p>
+
+<h2 id="basics">4. الأساسيات (المحاضرة الرابعة)</h2>
+<table>
+<tr><th>الأمر</th><th>شنو يسوي</th><th>مثال</th></tr>
+<tr><td><b>Dim</b></td><td>اختصار Dimension، تعريف متغير</td><td dir="ltr"><code>Dim a As Integer</code></td></tr>
+<tr><td><b>Val(text)</b></td><td>يحوّل النص إلى رقم</td><td dir="ltr"><code>Val(TextBox1.Text)</code></td></tr>
+<tr><td><b>Str(number)</b></td><td>يحوّل الرقم إلى نص</td><td dir="ltr"><code>Str(345)</code></td></tr>
+<tr><td><b>vbCrLf</b></td><td>سطر جديد (مثل Enter)</td><td dir="ltr"><code>"a" &amp; vbCrLf &amp; "b"</code></td></tr>
+<tr><td><b>vbTab</b></td><td>مسافة (Tab) بين كلمتين</td><td dir="ltr"><code>"a" &amp; vbTab &amp; "b"</code></td></tr>
+<tr><td><b>Math.Pow</b></td><td>الأس: Math.Pow(الرقم، الأس)</td><td dir="ltr"><code>Math.Pow(2, 3) ' = 8</code></td></tr>
+<tr><td><b>MsgBox</b></td><td>رسالة، ويمكن أن تحسب أيضاً</td><td dir="ltr"><code>MsgBox(3 + 2) ' 5</code></td></tr>
+<tr><td><b>InputBox</b></td><td>يطلب قيمة من المستخدم</td><td dir="ltr"><code>a = Val(InputBox("enter number"))</code></td></tr>
+<tr><td><b>TextBox</b></td><td>تخزين البيانات مؤقتاً. Single سطر واحد، وMultiline عدة أسطر (فعّل خاصية Multiline)</td><td dir="ltr"><code>TextBox1.Multiline = True</code></td></tr>
+</table>
+<h3>تحويل الأنواع وأنواع البيانات</h3>
+<p><code>CStr</code> لنص، <code>CInt</code> لعدد صحيح، <code>CDbl</code> و <code>CBool</code> و <code>CChar</code> و <code>CDate</code> و <code>CDec</code> و <code>CLng</code> و <code>CByte</code> و <code>CSng</code>. وكذلك <code>x.ToString()</code>.</p>
+<p>أنواع البيانات: Boolean (True و False)، Byte (1 بايت، من 0 إلى 255)، Char (2 بايت، حرف واحد)، Integer (4 بايت)، Long (8)، Double (8)، Decimal (16)، Date (8)، String.</p>
+<p><b>Constants:</b> <code>Const PI As Double = 3.14</code>. <b>Modifiers:</b> <b>ByVal</b> (الدالة لا تغيّر المتغير الأصلي)، <b>Private</b> (داخل مكان التعريف فقط)، <b>Public</b> (بدون قيود)، <b>Static</b> (يحتفظ بقيمته بعد انتهاء الإجراء).</p>
+<h3>الرسائل: عادية ومتقدمة</h3>
+<pre><code>MsgBox("Welcome")
+MessageBox.Show("Welcome")
+
+' رسالة متقدمة: نص، عنوان، أزرار، أيقونة، زر افتراضي
+MessageBox.Show("Do you want to save?", "Save", MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)</code></pre>
+<div class="tip">من الكويزات: «اكتب كود رسالة متقدمة من ثلاث أزرار ويكون الزر الثاني هو الافتراضي» ← <code>MessageBoxButtons.YesNoCancel</code> (أو AbortRetryIgnore) مع <code>MessageBoxDefaultButton.Button2</code>. ولو طلب الزر الثالث: <code>Button3</code>.</div>
+<p>أنواع الأزرار: OK و OKCancel و YesNo و YesNoCancel و RetryCancel و AbortRetryIgnore. الأيقونات: Information و Warning و Error و Question.</p>
+<h3>واجب المحاضرة الرابعة (معادلات)</h3>
+<pre><code>' a)  3 + 2 - 4^2 / 2
+MsgBox(3 + 2 - Math.Pow(4, 2) / 2)          ' = -3
+' b)  (3+2)^3 - 2^a
+Dim a As Double = Val(InputBox("a"))
+MsgBox(Math.Pow(3 + 2, 3) - Math.Pow(2, a))
+' c)  (5*2^2)^(a*b/2)
+Dim b As Double = Val(InputBox("b"))
+MsgBox(Math.Pow(5 * Math.Pow(2, 2), a * b / 2))</code></pre>
+<h3>صيغ برمجية سريعة (من دفترك)</h3>
+<pre><code>Button1.ForeColor = Color.Red                 ' لون كتابة الزر
+Me.Text = "Main"                              ' عنوان الفورم (في Form_Load)
+TextBox1.TextAlign = HorizontalAlignment.Center
+TextBox1.Text = TextBox1.Text & TextBox2.Text & vbTab
+TextBox1.Text = Val(TextBox2.Text) + Val(TextBox3.Text)  ' جمع رقمين</code></pre>
+
+<h2 id="controls">5. الأدوات (Controls) – أهم قسم لسؤال 2 وسؤال 4</h2>
+
+<h3>ListBox و ComboBox</h3>
+<p><b>ListBox:</b> لعرض قائمة عناصر. <b>ComboBox:</b> قائمة منسدلة (مربع نص + قائمة)، مثل اختيار الجنس أو الدولة.</p>
+<p><b>طرق إضافة العناصر (3):</b> 1) بضغط زر (Runtime) 2) بحدث Form_Load (Runtime) 3) وقت التصميم: Properties ← Items. <b>الأفضل للـ ComboBox: من Form_Load</b>.</p>
+<pre><code>ListBox1.Items.Add("new item")               ' إضافة
+ComboBox1.Items.Add("Iraq")
+ListBox1.Items.Remove(ListBox1.SelectedItem) ' حذف المحدد
+ListBox1.Items.RemoveAt(0)                   ' حذف حسب الرقم (index)
+ListBox1.Items.Clear()                       ' مسح الكل
+Label1.Text = ListBox1.Items.Count           ' عدد العناصر
+ListBox1.Sorted = True                       ' ترتيب أبجدي
+ListBox1.SelectionMode = SelectionMode.MultiExtended   ' تحديد متعدد
+
+Private Sub ListBox1_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ListBox1.SelectedIndexChanged
+    TextBox1.Text = ListBox1.SelectedItem    ' محتوى العنصر المحدد
+    TextBox2.Text = ListBox1.SelectedIndex   ' رقم العنصر المحدد (يبدأ من 0)
+End Sub</code></pre>
+<p><b>SelectedIndexChanged:</b> حدث يُستخدم لالتقاط بيانات العنصر الذي اختاره المستخدم من القائمة.</p>
+<p>البحث في ListBox (من الميد): <code>Dim i = ListBox1.FindStringExact("Ali")</code>، فإذا كانت <code>i &lt;&gt; ListBox.NoMatches</code> فالعنصر موجود.</p>
+
+<h3>CheckBox و RadioButton</h3>
+<p><b>CheckBox:</b> لاختيار <b>أكثر من خيار</b> (multi choices)، ويحتاج <b>If</b>. <b>RadioButton:</b> لاختيار <b>خيار واحد فقط</b> من عدة خيارات. نستخدم <b>GroupBox</b> لفصل مجموعات الـ RadioButton عن بعضها (مثلاً مجموعة القسم ومجموعة المرحلة).</p>
+<pre><code>If CheckBox1.Checked = True And CheckBox2.Checked = False Then
+    ListBox1.Items.Add(CheckBox1.Text)
+End If
+
+If RadioButton1.Checked = True And RadioButton3.Checked = True Then
+    ListBox1.Items.Add(RadioButton1.Text & vbTab & RadioButton3.Text)
+End If</code></pre>
+<p>جدول AND: True و True تعطي True، وأي False تعطي False. جدول OR: أي True تعطي True.</p>
+
+<h3>PictureBox</h3>
+<p>أداة لعرض صورة بامتداد معين (jpg و bmp وغيرها). طرق إدخال الصورة:</p>
+<ol>
+<li><b>وقت التصميم (Resources):</b> حدد PictureBox، ثم Properties ← Image ← Import ← اختر الصورة ← OK. يُنشأ مجلد <b>Resources</b> في Solution Explorer. هذه الطريقة <b>أفضل</b> لأن الصورة تُخزن داخل المشروع.</li>
+<li><b>وقت التشغيل:</b> من مسار في القرص: <code>PictureBox1.ImageLocation = "C:\picture\duck.jpg"</code> أو <code>PictureBox1.Image = Image.FromFile("C:\pic\a.jpg")</code></li>
+</ol>
+<pre><code>PictureBox1.Image = My.Resources.duck          ' صورة من الـ Resources (سؤال الفاينل)
+PictureBox1.SizeMode = PictureBoxSizeMode.StretchImage</code></pre>
+<p><b>SizeMode (5 أنواع):</b> Normal و StretchImage و AutoSize و CenterImage و Zoom. يتغير وقت التصميم من Properties، أو وقت التشغيل بالكود أعلاه.</p>
+<p>واجب المحاضرة السادسة: تغيير الصورة حسب العنصر المحدد في ListBox (موجود في نموذج س4 بالأسفل).</p>
+
+<h3>ScrollBar و DateTimePicker و ImageList</h3>
+<pre><code>' ScrollBar: لتحريك الأدوات داخل الفورم (HScrollBar أفقي، VScrollBar عمودي)
+VScrollBar1.Maximum = 500 : VScrollBar1.Minimum = 100
+Label1.Location = New Point(HScrollBar1.Value, VScrollBar1.Value)
+Label1.Text = HScrollBar1.Value & " , " & VScrollBar1.Value
+
+' DateTimePicker: لاختيار التاريخ والوقت
+TextBox1.Text = DateTimePicker1.Text
+ListBox1.Items.Add(DateTimePicker1.Text)</code></pre>
+<p><b>ImageList:</b> حاوية تخزن مجموعة صور تستخدمها أدوات أخرى (TreeView و ListView و Button). تُضاف الصور من Properties ← Images ← Add. هي مخصصة للصور الصغيرة والأيقونات (حجم أقصاه 256×256).</p>
+<div class="warn"><b>انتبه:</b> عبارة «ImageList غير جيدة لعرض صور بجودة عالية» وضعها حل الفاينل المرفق <b>خطأ</b>. علمياً ImageList مخصصة للأيقونات الصغيرة. إذا جاءت، اكتب الحكم الذي يعتمده أستاذك، وأضف سطر تبرير.</div>
+
+<h3>TreeView و ListView</h3>
+<p><b>TreeView:</b> يعرض البيانات بشكل <b>هرمي (شجرة)</b>: <b>Root</b> هو الرئيسي و<b>Child</b> هم الأبناء، مثل مجلدات الحاسوب. <b>ListView:</b> يعرض العناصر على شكل <b>جدول (أعمدة وصفوف)</b>، وفيه 4 طرق عرض (نختار <b>Details</b>).</p>
+<pre><code>' TreeView
+TreeView1.Nodes.Add("College")                         ' root
+TreeView1.Nodes(0).Nodes.Add("IT Dept")                ' child
+If TreeView1.SelectedNode IsNot Nothing Then TreeView1.SelectedNode.Nodes.Add(TextBox1.Text)
+
+' ListView: وقت التصميم Properties > Columns (Edit Columns) و View = Details
+' وقت التشغيل:
+ListView1.View = View.Details
+ListView1.Columns.Add("Name") : ListView1.Columns.Add("Age")
+Dim row As New ListViewItem(TextBox1.Text)
+row.SubItems.Add(TextBox2.Text)
+ListView1.Items.Add(row)
+ListView1.Items.RemoveAt(0)                            ' حذف أول عنصر (سؤال الفاينل)
+ListView1.SelectedItems(0).Remove()                    ' حذف المحدد
+TextBox1.Text = ListView1.SelectedItems(0).SubItems(1).Text   ' الوصول: row index + column index</code></pre>
+
+<h3>Timer و ProgressBar والفورمات</h3>
+<p><b>Timer:</b> يتحكم بوقت تنفيذ حدث معين، و<b>يعمل بشكل غير مرئي</b> (لا يظهر على الفورم وقت التشغيل) ← عبارة «Timer works invisibly» <b>صح</b>. أهم خاصية <b>Interval</b> بالملي ثانية (1000 = ثانية واحدة)، وحدثه <b>Tick</b>.</p>
+<pre><code>Timer1.Interval = 1000
+Timer1.Start()          ' أو Timer1.Enabled = True   (تشغيل التايمر)
+Timer1.Stop()
+
+Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
+    Label1.Text = TimeOfDay           ' ساعة حية
+    ProgressBar1.Value += 10
+    If ProgressBar1.Value >= ProgressBar1.Maximum Then Timer1.Stop()
+End Sub
+
+Form2.Show()            ' فتح فورم ثانية (وتبقى الأولى متاحة)
+Form2.ShowDialog()      ' فتح كنافذة Modal، فلا ترجع للأولى حتى تُغلق
+Me.Hide()               ' إخفاء الفورم الحالية
+Me.Close()</code></pre>
+<p><b>TabIndex:</b> ترتيب التنقل بين الأدوات بزر Tab. <b>إضافة فورم جديدة:</b> Solution Explorer ← كلك يمين على المشروع ← Add ← Windows Form. <b>تغيير فورم البداية:</b> Project Properties ← Startup form.</p>
+
+<h2 id="loops">6. الشروط والتكرار</h2>
+<pre><code>If x > 10 Then
+    y = y + 5
+ElseIf x = 10 Then
+    y = 0
+Else
+    y = y + 8
+End If
+
+Select Case grade
+    Case 90 To 100 : MsgBox("Excellent")
+    Case 50 To 89  : MsgBox("Pass")
+    Case Else      : MsgBox("Fail")
+End Select</code></pre>
+<p><b>Select Case:</b> يختبر متغيراً واحداً مقابل قائمة قيم، وهو بديل أرتب من If كثيرة.</p>
+
+<h3>مقارنة For و While (سؤال الفاينل، على نمط الأستاذ: صيغة + مبدأ عمل + مثال)</h3>
+<table>
+<tr><th></th><th>For … Next</th><th>While … End While</th></tr>
+<tr><td>الصيغة</td><td dir="ltr"><code>For i = start To end [Step n]<br>&nbsp;&nbsp;statements<br>Next</code></td><td dir="ltr"><code>While condition<br>&nbsp;&nbsp;statements<br>End While</code></td></tr>
+<tr><td>مبدأ العمل</td><td>يكرر الأوامر <b>عدداً محدداً ومعروفاً</b> من المرات، وعداد (loop index) يحسب الدورات. Step اختياري: موجب من الصغير للكبير، وسالب من الكبير للصغير.</td><td>يكرر الأوامر <b>ما دام الشرط True</b>. عدد الدورات غير معروف مسبقاً، ولازم نغيّر المتغير داخل الحلقة وإلا صارت لا نهائية.</td></tr>
+<tr><td>مثال</td><td dir="ltr"><code>Dim s As Integer = 0<br>For x = 1 To 9<br>&nbsp;&nbsp;s = s + x<br>Next<br>MsgBox(s)</code></td><td dir="ltr"><code>Dim i As Integer = 1<br>While i &lt;= 10<br>&nbsp;&nbsp;ListBox1.Items.Add(i)<br>&nbsp;&nbsp;i = i + 1<br>End While</code></td></tr>
+</table>
+<div class="warn">حل الفاينل المرفق كتب مثال For بصيغة C (<code>for(int x=1;…)</code>). في الامتحان اكتبه بصيغة VB.NET كما في الجدول، لأن المادة VB.</div>
+
+<h3>باقي الحلقات</h3>
+<pre><code>' For Each: يُستخدم مع المصفوفات والمجموعات
+For Each item In ListBox1.Items
+    MsgBox(item)
+Next
+
+' Do While: يكرر ما دام الشرط True
+Do While a <> "end"
+    a = InputBox("enter student name")
+    ListBox1.Items.Add(a)
+Loop
+
+' Do Until: يكرر حتى يصير الشرط True (أي ما دام False)
+Do Until a = "end"
+    a = InputBox("enter name") : ListBox1.Items.Add(a)
+Loop
+
+' Do ... Loop While / Loop Until: ينفذ مرة واحدة على الأقل
+Do
+    a = InputBox("enter name")
+    If a = "end" Then Exit Do
+    ListBox1.Items.Add(a)
+Loop</code></pre>
+<p><b>أوامر التحكم بالحلقة:</b> <b>Exit</b> (Exit For و Exit Do و Exit Sub) يخرج من الحلقة. <b>Continue</b> (Continue For و Continue Do) يتخطى باقي الدورة ويبدأ الدورة التالية. <b>GoTo label</b> ينقل التنفيذ لسطر معيّن، ويمكن أن يصنع حلقة بدون أدوات التكرار (غير محبّذ). <b>With … End With</b> ينفذ عدة أوامر على كائن واحد. <b>Nested loops:</b> حلقة داخل حلقة.</p>
+<p><b>Iteration (كويز):</b> تنفيذ مجموعة أوامر عدة مرات. ولازم الكود الذي فيه تكرار أن <b>ينتهي (terminate)</b>، تحقيقاً لخاصية Finiteness، وإلا صار infinite loop وعلّق البرنامج.</p>
+
+<h2 id="strings">7. Char و String والتاريخ</h2>
+<pre><code>Dim c As Char = "apple"          ' يخزن الحرف الأول فقط "a"
+Dim s As String = Trim(TextBox1.Text)
+s.Length                         ' عدد الحروف
+s.Chars(2)                       ' الحرف الثالث (العد يبدأ من 0)
+For i = 0 To s.Length - 1        ' لماذا -1؟ لأن العد يبدأ من صفر
+    If IsNumeric(s.Chars(i)) Then MsgBox(s.Chars(i) & " is number")
+Next
+s.Substring(4)  : s.Contains("to") : s.ToUpper() : s.ToLower()
+String.Compare(a, b) = 0         ' متساويان
+String.Join(" ", "it", "department")
+
+MsgBox(Date.Now)                 ' التاريخ والوقت الحالي
+MsgBox(Date.Today)               ' التاريخ فقط
+MsgBox(TimeOfDay)                ' الوقت الحالي (سؤال طباعة الوقت)
+MsgBox(Now.ToString("hh:mm:ss"))
+MsgBox(Date.Today.Year & "/" & Date.Today.Month & "/" & Date.Today.Day)</code></pre>
+<p><b>الفرق:</b> Char <b>نوع متغير</b> يحمل حرفاً واحداً، أما Chars فهي <b>طريقة (method)</b> على String تجلب حرفاً حسب موقعه.</p>
+
+<h2 id="subs">8. Sub و Function و Property و Class (أسئلة الميد)</h2>
+<table>
+<tr><th></th><th>Sub</th><th>Function</th><th>Property</th></tr>
+<tr><td>العمل</td><td>إجراء ينفذ مهمة <b>ولا يُرجع قيمة</b></td><td>تنفذ مهمة <b>وتُرجع قيمة</b> (Return)</td><td>عضو يغلف متغيراً Private، ويوفر <b>Get</b> للقراءة و<b>Set</b> للكتابة</td></tr>
+<tr><td>عدد المتغيرات</td><td>غير محدود</td><td>غير محدود</td><td>متغير واحد (value)</td></tr>
+</table>
+<pre><code>Private Sub ShowMsg()
+    MessageBox.Show("Hello")
+End Sub
+
+Public Function Fact(n As Integer) As Integer
+    Dim f As Integer = 1
+    For i = 1 To n
+        f = f * i
+    Next
+    Return f
+End Function
+' الاستدعاء: MsgBox(Fact(Val(InputBox("enter number"))))
+
+Public Property LabelText As String
+    Get
+        Return Label1.Text
+    End Get
+    Set(value As String)
+        Label1.Text = value
+    End Set
+End Property</code></pre>
+<h3>المصفوفات</h3>
+<pre><code>Dim arr() As Integer = {10, 20, 30, 40, 50}     ' تهيئة مباشرة
+Dim a(4) As Integer                               ' 5 عناصر (0..4)
+For i = 0 To a.Length - 1
+    a(i) = Val(InputBox("element " & (i + 1)))
+Next
+Dim m(2, 3) As Integer                            ' ثنائية: 3 صفوف و 4 أعمدة
+For i = 0 To 2
+    For j = 0 To 3
+        m(i, j) = Val(InputBox("row " & i & " col " & j))
+    Next
+Next</code></pre>
+<h3>Class مع Constructor (سؤال 3 بالميد: Garage)</h3>
+<pre><code>Public Class Garage
+    Private _price As Double
+    Public Property Color As String
+
+    Public Sub New()                                  ' default constructor
+    End Sub
+    Public Sub New(color As String)                   ' constructor بمتغير واحد
+        Me.Color = color
+    End Sub
+    Public Sub New(price As Double, color As String)  ' overloading
+        _price = price : Me.Color = color
+    End Sub
+
+    Public ReadOnly Property Price As Double          ' قراءة فقط
+        Get
+            Return _price
+        End Get
+    End Property
+End Class
+
+' الاستخدام في Button
+Dim g As New Garage(5000, "Blue")
+MsgBox(g.Color & " " & g.Price)</code></pre>
+<p><b>Constructor</b> = <code>Sub New</code>، يُنفّذ تلقائياً عند إنشاء الكائن بـ <code>New</code>. وجود أكثر من New بمتغيرات مختلفة اسمه <b>Overloading</b>.</p>
+
+<h2 id="q4">9. نموذج جاهز لسؤال 4 (20 درجة)</h2>
+<p>السؤال: «افترض مشكلة وحلها باستخدام Button و ListBox و PictureBox، واذكر الفكرة والكود وارسم الفورم». احفظ هذا النموذج وكيّفه لأي أدوات يطلبها.</p>
+<p><b>1. الفكرة:</b> برنامج «معرض منتجات». عند تحميل الفورم تُملأ ListBox بأسماء منتجات، وعند اختيار منتج تظهر صورته في PictureBox. زر «إضافة» يضيف منتجاً جديداً من TextBox، وزر «حذف» يحذف المنتج المحدد.</p>
+<p><b>3. رسم الفورم:</b></p>
+<div class="form" aria-label="رسم الفورم">
+<div class="lb">ListBox1<br>Laptop<br>Phone<br>Camera</div>
+<div class="pb">PictureBox1</div>
+<div>TextBox1</div>
+<div class="bt">Button1: Add</div>
+<div class="bt">Button2: Delete</div>
+</div>
+<p><b>2. الكود:</b></p>
+<pre><code>Public Class Form1
+    Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Me.Text = "Shop"
+        ListBox1.Items.Add("Laptop")
+        ListBox1.Items.Add("Phone")
+        ListBox1.Items.Add("Camera")
+        PictureBox1.SizeMode = PictureBoxSizeMode.StretchImage
+    End Sub
+
+    Private Sub ListBox1_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ListBox1.SelectedIndexChanged
+        If ListBox1.SelectedIndex = 0 Then
+            PictureBox1.Image = My.Resources.laptop
+        ElseIf ListBox1.SelectedIndex = 1 Then
+            PictureBox1.Image = My.Resources.phone
+        ElseIf ListBox1.SelectedIndex = 2 Then
+            PictureBox1.ImageLocation = "C:\pics\camera.jpg"
+        End If
+    End Sub
+
+    Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+        If TextBox1.Text <> "" Then
+            ListBox1.Items.Add(TextBox1.Text)
+            TextBox1.Clear()
+        Else
+            MsgBox("Enter product name")
+        End If
+    End Sub
+
+    Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
+        If ListBox1.SelectedIndex <> -1 Then
+            ListBox1.Items.RemoveAt(ListBox1.SelectedIndex)
+            PictureBox1.Image = Nothing
+        End If
+    End Sub
+End Class</code></pre>
+<div class="tip"><b>نصيحة للدرجة الكاملة:</b> اكتب الفكرة بسطرين واضحين، وارسم الفورم بمستطيلات مع اسم كل أداة، واكتب لكل أداة حدثها (Load و Click و SelectedIndexChanged). وأضف شرطاً (If) وتنبيهاً (MsgBox) حتى يظهر أنك تفهم المنطق. أفكار بديلة: نظام تسجيل طلاب (RadioButton للقسم و CheckBox للمواد و ListBox للنتيجة)، أو ساعة بـ Timer و Label، أو ListView لجدول درجات.</div>
+
+<h2 id="quiz">10. اختبر نفسك (صح وخطأ واختيارات)</h2>
+<p>اضغط على إجابتك، وسيظهر الصح والشرح.</p>
+<div class="quiz" id="quizBox"></div>
+<p style="text-align:center"><button id="reset" type="button">إعادة الاختبار</button></p>
+<div class="score" id="score" aria-live="polite">0 / 0</div>
+
+<h2 id="essay">11. أسئلة مقالية على نمط الأستاذ (حلها بورقة، ثم افتح الجواب)</h2>
+<details><summary>1. اكتب خوارزمية ومخطط انسيابي لإيجاد أصغر رقم من ثلاثة أرقام.</summary>
+<pre><code>Step 1: Start
+Step 2: Read A, B, C
+Step 3: If A < B then go to Step 4 else go to Step 5
+Step 4: If A < C then print "A is the smallest" else print "C is the smallest"
+        go to Step 6
+Step 5: If B < C then print "B is the smallest" else print "C is the smallest"
+Step 6: Stop</code></pre><p>المخطط نفس مخطط أكبر رقم، لكن الشروط بإشارة &lt;.</p></details>
+<details><summary>2. اكتب خوارزمية ومخطط لإيجاد مجموع الأعداد من 1 إلى 10 (فيها Loop).</summary>
+<pre><code>Step 1: Start
+Step 2: SUM = 0, I = 1
+Step 3: If I > 10 go to Step 6
+Step 4: SUM = SUM + I
+Step 5: I = I + 1, go to Step 3
+Step 6: Print SUM
+Step 7: Stop</code></pre><p>في المخطط: معين (I &gt; 10 ?)، فرع False يذهب لمستطيل SUM=SUM+I ثم I=I+1 ثم يرجع سهم للمعين، وفرع True يذهب لـ Print SUM.</p></details>
+<details><summary>3. قارن بين Do While و Do Until من حيث الصيغة ومبدأ العمل ومثال.</summary>
+<p><b>Do While:</b> يكرر ما دام الشرط True. <b>Do Until:</b> يكرر ما دام الشرط False، أي حتى يصير True.</p>
+<pre><code>Dim i As Integer = 1
+Do While i <= 5
+    ListBox1.Items.Add(i) : i += 1
+Loop
+
+i = 1
+Do Until i > 5
+    ListBox1.Items.Add(i) : i += 1
+Loop</code></pre></details>
+<details><summary>4. اكتب أكواد قصيرة: (أ) إضافة عنصر لـ ComboBox (ب) مسح ListBox (ج) عدد عناصر ListBox (د) إيقاف Timer (هـ) طباعة التاريخ (و) فتح Form2 (ز) تغيير لون خلفية الفورم.</summary>
+<pre><code>ComboBox1.Items.Add("Baghdad")
+ListBox1.Items.Clear()
+MsgBox(ListBox1.Items.Count)
+Timer1.Stop()
+MsgBox(Date.Today)
+Form2.Show()
+Me.BackColor = Color.LightBlue</code></pre></details>
+<details><summary>5. صح أم خطأ وصحّح: (أ) RadioButton يسمح باختيار أكثر من خيار. (ب) Val يحول الرقم إلى نص. (ج) For Each يستخدم مع المصفوفات. (د) Flowchart صممه الخوارزمي.</summary>
+<p>(أ) <b>خطأ</b>: RadioButton لخيار واحد فقط، والذي يسمح بأكثر من خيار هو CheckBox. (ب) <b>خطأ</b>: Val يحول النص إلى رقم، وStr يحول الرقم إلى نص. (ج) <b>صح</b>. (د) <b>خطأ</b>: صممه John Von Neumann سنة 1945، أما كلمة Algorithm فهي المنسوبة للخوارزمي.</p></details>
+<details><summary>6. اشرح مصطلح Finite في الخوارزميات وعزز إجابتك بمثال.</summary>
+<p>Finiteness تعني أن الخوارزمية يجب أن <b>تنتهي بعد عدد محدود من الخطوات</b>، وكل حلقة تكرار لازم تكون لها نقطة نهاية. مثال: <code>While i &lt;= 10 … i = i + 1</code> تنتهي، أما لو نسينا <code>i = i + 1</code> فتصير الحلقة لا نهائية وتخالف Finiteness.</p></details>
+<details><summary>7. ليس كل برنامج يجب أن يحتوي على Input. وضح مع مثال.</summary>
+<p>صحيح، لأن خاصية Input في الخوارزمية «may or may not»، أما Output فإلزامي. مثال: زر يعرض التاريخ الحالي <code>MsgBox(Date.Now)</code> بلا أي إدخال من المستخدم، لكنه يعطي مخرجات.</p></details>
+<details><summary>8. اكتب Function تستقبل رقمين وترجع الأكبر، واستدعها من Button مع InputBox.</summary>
+<pre><code>Public Function MaxOf(a As Integer, b As Integer) As Integer
+    If a > b Then
+        Return a
+    Else
+        Return b
+    End If
+End Function
+
+Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+    Dim x As Integer = Val(InputBox("first"))
+    Dim y As Integer = Val(InputBox("second"))
+    MsgBox("Max = " & MaxOf(x, y))
+End Sub</code></pre></details>
+<details><summary>9. اكتب برنامجاً يقرأ أسماء الطلاب بـ InputBox ويضيفها لـ ListBox، ويتوقف عند إدخال "end".</summary>
+<pre><code>Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+    Dim a As String = InputBox("enter student name")
+    While a <> "end"
+        ListBox1.Items.Add(a)
+        a = InputBox("enter student name")
+    End While
+End Sub</code></pre></details>
+<details><summary>10. افترض مشكلة وحلها باستخدام (RadioButton و CheckBox و ListBox): الفكرة والكود والفورم.</summary>
+<p><b>الفكرة:</b> استمارة تسجيل. GroupBox1 فيه RadioButton للقسم (IT و CS)، وCheckBoxes للمواد (Programming و Network)، وButton يضيف البيانات المختارة لـ ListBox.</p>
+<pre><code>Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+    Dim dept As String = ""
+    If RadioButton1.Checked Then dept = RadioButton1.Text
+    If RadioButton2.Checked Then dept = RadioButton2.Text
+    If dept = "" Then
+        MsgBox("Choose department") : Exit Sub
+    End If
+    Dim subjects As String = ""
+    If CheckBox1.Checked Then subjects &= CheckBox1.Text & " "
+    If CheckBox2.Checked Then subjects &= CheckBox2.Text & " "
+    ListBox1.Items.Add(TextBox1.Text & vbTab & dept & vbTab & subjects)
+End Sub</code></pre><p>الفورم: TextBox للاسم، وGroupBox فيه RadioButton1 و RadioButton2، وCheckBox1 و CheckBox2، وButton1 (Save)، وListBox1 كبيرة على الجانب.</p></details>
+<details><summary>11. اكتب Timer يعدّ تنازلياً من 10 في Label ويعرض رسالة عند الصفر.</summary>
+<pre><code>Dim count As Integer = 10
+Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+    Timer1.Interval = 1000 : Timer1.Start()
+End Sub
+Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
+    count -= 1
+    Label1.Text = count
+    If count = 0 Then
+        Timer1.Stop()
+        MsgBox("Time is up")
+    End If
+End Sub</code></pre></details>
+<details><summary>12. قارن بين ListBox و ComboBox، وبين Show و ShowDialog.</summary>
+<p><b>ListBox</b> يعرض كل العناصر بشكل قائمة ظاهرة، ويسمح بتحديد متعدد. <b>ComboBox</b> قائمة منسدلة مع مربع نص يمكن الكتابة فيه، تأخذ مساحة أقل، ويفضَّل ملؤها من Form_Load. الإضافة في الاثنين بـ <code>Items.Add</code>.</p>
+<p><b>Show</b> تفتح الفورم وتبقى الفورم الأولى قابلة للاستخدام. <b>ShowDialog</b> تفتحها كنافذة Modal، فلا يمكن الرجوع للسابقة حتى تُغلق (مثل شاشة Login).</p></details>
+
+<p class="tip"><b>خطة الليلة:</b> (1) احفظ خصائص الخوارزمية ومراحل SDLC وجدول إجرائي و OOP. (2) ارسم مخطط أكبر رقم ومجموع رقمين مرة بيدك. (3) اكتب أكواد قسم الأدوات بيدك مرة واحدة. (4) احفظ نموذج س4. (5) حل الاختبار أعلاه. وبالتوفيق باكر.</p>
+</main>
+
+<script>
+{
+const Q=[
+["الاختبار (Test) موجود فقط في مرحلة واحدة من مراحل SDLC.",["صح","خطأ"],1,"خطأ: الاختبار يدخل في كل المراحل في نماذج SDLC الحديثة."],
+["البيانات في البرمجة الإجرائية أكثر أماناً من OOP.",["صح","خطأ"],1,"خطأ: OOP أكثر أماناً لأن البيانات مخفية داخل الـ Class (Encapsulation)."],
+["أداة Timer تعمل بشكل غير مرئي.",["صح","خطأ"],0,"صح: لا تظهر على الفورم وقت التشغيل."],
+["Finite في الخوارزمية يعني أن كل حلقة يجب أن تكون لها نهاية.",["صح","خطأ"],0,"صح: الخوارزمية تنتهي بعد عدد محدود من الخطوات."],
+["كل برنامج يجب أن يحتوي على مخرجات.",["صح","خطأ"],0,"صح: Output إلزامي (نتيجة واحدة على الأقل)."],
+["كل برنامج يجب أن يحتوي على مدخلات.",["صح","خطأ"],1,"خطأ: Input قد يوجد وقد لا يوجد."],
+["أي أداة تسمح باختيار أكثر من خيار؟",["RadioButton","CheckBox","Label"],1,"CheckBox للاختيارات المتعددة، وRadioButton لخيار واحد."],
+["الكود الصحيح لإضافة عنصر إلى ListBox هو:",["ListBox1.Add(\"x\")","ListBox1.Items.Add(\"x\")","ListBox1.Text.Add(\"x\")"],1,"Items.Add"],
+["Val(TextBox1.Text) تقوم بـ:",["تحويل النص إلى رقم","تحويل الرقم إلى نص","حذف النص"],0,"Val من نص إلى رقم، وStr من رقم إلى نص."],
+["لعمل سطر جديد داخل رسالة نستخدم:",["vbTab","vbCrLf","Math.Pow"],1,"vbCrLf مثل ضغط Enter."],
+["تشغيل التايمر:",["Timer1.Run()","Timer1.Start()","Timer1.Show()"],1,"Timer1.Start() أو Timer1.Enabled = True"],
+["أي شكل في المخطط الانسيابي يمثل القرار (الشرط)؟",["المستطيل","المعين","متوازي الأضلاع"],1,"المعين Diamond. المستطيل للعمليات، ومتوازي الأضلاع للإدخال والإخراج."],
+["أول من صمم الـ Flowchart:",["الخوارزمي","John Von Neumann","Bill Gates"],1,"Von Neumann سنة 1945."],
+["في SDLC، الوثيقة التي توثّق المتطلبات اسمها:",["DDS","SRS","UAT"],1,"SRS للمتطلبات، وDDS للتصميم، وUAT اختبار قبول المستخدم."],
+["أهم مرحلة وأساسها في SDLC:",["Testing","Planning & Requirement Analysis","Deployment"],1,"تحليل المتطلبات والتخطيط."],
+["البرمجة الإجرائية تتبع أسلوب:",["Top-down","Bottom-up"],0,"الإجرائية Top-down، وOOP Bottom-up."],
+["ما يقابل module في OOP:",["object","class","method"],1,"procedure يقابلها method، وrecord يقابلها object، وmodule يقابلها class، وprocedure call يقابلها message."],
+["الحدث الذي يلتقط العنصر الذي اختاره المستخدم من ListBox:",["Click","SelectedIndexChanged","Tick"],1,"SelectedIndexChanged"],
+["خاصية تجعل الصورة تتمدد لتملأ PictureBox:",["Normal","StretchImage","CenterImage"],1,"أنواع SizeMode الخمسة: Normal و StretchImage و AutoSize و CenterImage و Zoom."],
+["لحذف أول عنصر من ListView:",["ListView1.Items.RemoveAt(0)","ListView1.Clear(1)","ListView1.Items.Delete()"],0,"RemoveAt(0)، والعد يبدأ من صفر."],
+["Dim c As Char = \"apple\" ، قيمة c هي:",["apple","a","e"],1,"Char يحتفظ بالحرف الأول فقط."],
+["الأداة التي تعرض البيانات بشكل هرمي Root و Child:",["ListView","TreeView","ComboBox"],1,"TreeView. أما ListView فجدول أعمدة وصفوف."],
+["Sub تختلف عن Function بأن:",["Sub تُرجع قيمة","Function تُرجع قيمة وSub لا تُرجع","لا فرق"],1,"Function ترجع قيمة بـ Return."],
+["لفتح فورم بشكل Modal (لا ترجع للسابقة حتى تُغلق):",["Form2.Show()","Form2.ShowDialog()","Form2.Hide()"],1,"ShowDialog"],
+["Math.Pow(2, 3) تساوي:",["6","8","9"],1,"2 أس 3 = 8"],
+["GroupBox يُستخدم مع RadioButton من أجل:",["تلوينها","فصل مجموعات الخيارات عن بعضها","حذفها"],1,"كل مجموعة داخل GroupBox يُختار منها خيار واحد."],
+["حلقة تكرر ما دام الشرط False (حتى يصير True):",["Do While","Do Until","For Each"],1,"Do Until"],
+["Continue داخل الحلقة:",["يخرج من الحلقة","يتخطى باقي الدورة ويبدأ التالية","يوقف البرنامج"],1,"Exit يخرج من الحلقة، وContinue ينتقل للدورة التالية."]
+];
+const box=document.getElementById('quizBox'),sc=document.getElementById('score');
+let st={};
+const draw=()=>{
+box.innerHTML=Q.map((q,i)=>`<div class="it${st[i]!=null?' done':''}" data-i="${i}"><b>${i+1}. ${q[0].replace(/</g,'&lt;')}</b><div class="opts">${q[1].map((o,j)=>{let c='';if(st[i]!=null){if(j===q[2])c='ok';else if(j===st[i])c='no'}return `<button type="button" data-j="${j}" class="${c}" ${st[i]!=null?'disabled':''}>${o.replace(/</g,'&lt;')}</button>`}).join('')}</div><div class="ex">${q[3]}</div></div>`).join('');
+const n=Object.keys(st).length,ok=Object.entries(st).filter(([i,j])=>Q[i][2]===j).length;
+sc.textContent=`${ok} صح من ${n} (المجموع ${Q.length})`;
+};
+box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.it').dataset.i;if(st[i]!=null)return;st[i]=+b.dataset.j;draw();});
+document.getElementById('reset').addEventListener('click',()=>{st={};draw();});
+const start=d=>{st=d&&d.st?d.st:{};draw();};
+window.claude?.hot?.snapshot(()=>({st}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+document.querySelectorAll('pre').forEach(p=>{const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='نسخ';b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(p.innerText);b.textContent='تم النسخ'}catch(_){b.textContent='تعذر النسخ'}setTimeout(()=>b.textContent='نسخ',1500)});p.before(b)});
+}
+</script>
+</body>
+</html>
